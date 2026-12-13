@@ -55,6 +55,9 @@ public class MarketGame : MonoBehaviour
         Intro = null;
     }
 
+    // 遊戲用到的鍵：不能和 XR Device Simulator 的鍵（Tab、WASD、Q/E、G…）重疊
+    public static readonly KeyCode[] GameplayKeys = { KeyCode.Escape };
+
     MarketUI ui;
 
     void Awake()
@@ -85,10 +88,6 @@ public class MarketGame : MonoBehaviour
         {
             if (InfoItem != null) CloseIntro();
             else CloseStall();
-        }
-        else if (Phase == MarketPhase.Ended && Input.GetKeyDown(KeyCode.R))
-        {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
     }
 

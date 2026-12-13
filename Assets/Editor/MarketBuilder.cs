@@ -71,7 +71,7 @@ public static partial class MarketBuilder
         var game = gameGo.AddComponent<MarketGame>();
         game.font = font;
         game.player = player;
-        gameGo.AddComponent<MarketUI>();
+        gameGo.AddComponent<MarketUI>().panelSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");   // Week 13 的圓角
 
         var crowd = new GameObject("Crowd").AddComponent<MarketCrowd>();
         crowd.characterModels = characterModels;

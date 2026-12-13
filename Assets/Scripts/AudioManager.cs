@@ -7,6 +7,7 @@ public class AudioManager : MonoBehaviour
 {
     public static AudioManager Instance { get; private set; }
 
+    public static bool PlayMusic = false;   // 背景音樂先關掉（2026-12-13 使用者要求）；要恢復改成 true
     public float musicVolume = 0.22f;
     public float sfxVolume = 0.9f;
 
@@ -41,7 +42,7 @@ public class AudioManager : MonoBehaviour
         sfx = NewSource(false, sfxVolume);
         loop = NewSource(true, sfxVolume * 0.6f);
 
-        PlayOn(music, "bgm");
+        if (PlayMusic) PlayOn(music, "bgm");
     }
 
     AudioSource NewSource(bool looping, float volume)
