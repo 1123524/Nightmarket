@@ -30,6 +30,7 @@ public static class SmokePlay
     static string dir;
     static Vector3 headBefore;
     static float soakStart = -1f, lastSnap;
+    static int maxBubbles; static bool barkShot, walkStarted;
     static System.Collections.Generic.Dictionary<CrowdWalker, Vector3> snap;
 
     public static void Run()
@@ -114,6 +115,7 @@ public static class SmokePlay
                 snap = Positions(); lastSnap = Time.time;
                 break;
         }
+        if (soakStart >= 0f) WalkFoodStreet(Time.time - soakStart);
         if (soakStart >= 0f && Time.time - soakStart > 180f) Finish();
         else if (soakStart >= 0f && Time.time - lastSnap >= 60f) StuckCheck();
     }
@@ -136,8 +138,39 @@ public static class SmokePlay
         snap = Positions(); lastSnap = Time.time;
     }
 
+    // 做好炸雞排後沿美食街走，看老闆叫賣泡泡
+    static void WalkFoodStreet(float t)
+    {
+        var game = MarketGame.Instance;
+        if (t < 20f) return;
+        if (!walkStarted)
+        {
+            if (game.IsPreparing) return;
+            game.CloseStall();
+            walkStarted = true;
+            return;
+        }
+        if (game.Phase != MarketPhase.Walking) return;
+        float z = MarketLayout.FirstStallZ + Mathf.PingPong((t - 20f) * 1.4f, MarketLayout.LastStallZ - MarketLayout.FirstStallZ);
+        var o = game.player.GetComponent<Unity.XR.CoreUtils.XROrigin>();
+        o.MoveCameraToWorldLocation(new Vector3(MarketLayout.StreetAX + 0.8f, 1.6f, z));
+        maxBubbles = Mathf.Max(maxBubbles, Barker.Active);
+        if (!barkShot && Barker.Active > 0 && t > 25f)
+        {
+            Barker b = null;
+            foreach (var x in Object.FindObjectsOfType<Barker>()) if (x.Showing) b = x;
+            Vector3 look = b.BubblePosition - game.player.Camera.transform.position;
+            o.RotateAroundCameraUsingOriginUp(Mathf.DeltaAngle(game.player.Camera.transform.eulerAngles.y, Quaternion.LookRotation(look).eulerAngles.y));
+            Debug.Log($"[Smoke] barker {b.transform.parent.name} bubble={b.BubblePosition} dist={look.magnitude:0.0}");
+            barkShot = true;
+            EditorApplication.delayCall += () => Shot("13_barker");
+        }
+    }
+
     static void Finish()
     {
+        Debug.Log($"[Smoke] maxBubbles={maxBubbles} barkShot={barkShot}");
+        if (maxBubbles > Barker.MaxActive) errors.Add("too many bark bubbles: " + maxBubbles);
         soakStart = -1f;
         Time.timeScale = 1f;
         File.WriteAllText(Path.Combine(dir, "errors.txt"), string.Join("\n\n", errors));

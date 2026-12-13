@@ -270,6 +270,16 @@ public static partial class MarketBuilder
     static GameObject Character(Transform parent, Vector3 localPos, float yRot) =>
         Spawn(characterModels, controller, 1f, parent, localPos, yRot);
 
+    // 攤位老闆：會對走近的玩家叫賣（字幕泡泡＋揮手）
+    static GameObject Vendor(Transform parent, StallInfo info, Vector3 localPos, float yRot)
+    {
+        var v = Character(parent, localPos, yRot);
+        var b = v.AddComponent<Barker>();
+        b.lines = BarkerLines.For(info);
+        b.font = font;
+        return v;
+    }
+
     // 公仔攤架上的小公仔（方塊人，呼叫端再縮小）
     static GameObject Toy(Transform parent, Vector3 localPos, float yRot) =>
         Spawn(toyModels, toyController, 0.62f, parent, localPos, yRot);
@@ -419,7 +429,7 @@ public static partial class MarketBuilder
     {
         Counter(s);
         BuildFoodDecor(s, info);
-        Character(s, new Vector3(-0.6f, 0f, -0.35f), 0f);   // 老闆站在設備後面
+        Vendor(s, info, new Vector3(-0.6f, 0f, -0.35f), 0f);   // 老闆站在設備後面
 
         // 背牆上的中英文菜單和料理方式
         string method = MarketData.CookingMethod(info.name);
@@ -431,7 +441,7 @@ public static partial class MarketBuilder
 
     static void BuildGoodsStall(Transform s, StallInfo info)
     {
-        Character(s, new Vector3(-0.8f, 0f, -0.4f), 0f);
+        Vendor(s, info, new Vector3(-0.8f, 0f, -0.4f), 0f);
         BuildGoodsDecor(s, info);
     }
 
@@ -439,7 +449,7 @@ public static partial class MarketBuilder
 
     static void BuildGameStall(Transform s, StallInfo info, Stall stall, Quaternion rot)
     {
-        Character(s, new Vector3(-2.1f, 0f, -0.9f), 30f);
+        Vendor(s, info, new Vector3(-2.1f, 0f, -0.9f), 30f);
         Transform view = Group("ViewPoint", s).transform;
         MiniGame mg;
 
