@@ -36,6 +36,9 @@ public class MarketGame : MonoBehaviour
     public ShopItem Preparing { get; private set; }
     public float PrepProgress { get; private set; }
     public bool IsPreparing => Preparing != null;
+    public float PrepTotal { get; private set; }      // 排隊＋現做的總秒數
+    public float QueueWait { get; private set; }      // 其中排隊的秒數（點餐當下前面有幾人 × 2.5 秒）
+    public int QueueAhead => Mathf.CeilToInt(Mathf.Max(0f, QueueWait - PrepProgress * PrepTotal) / StallQueue.SecondsPerCustomer);   // 前面還有幾位
 
     // 買完後顯示的簡介卡（它長怎樣、怎麼做）
     public ShopItem InfoItem { get; private set; }
@@ -195,11 +198,14 @@ public class MarketGame : MonoBehaviour
     {
         Preparing = item;
         PrepProgress = 0f;
+        var spot = CurrentStall ? CurrentStall.GetComponent<StallQueueSpot>() : null;
+        QueueWait = spot ? spot.Queue.ExtraWait : 0f;   // 熱門攤位：前面的人做完才輪到你
+        PrepTotal = item.prepTime + QueueWait;
         ui.Toast(item.IsLottery ? $"付了 NT${item.price}，刮刮看會不會中獎！" : $"付了 NT${item.price}，老闆開始做 {item.name}！", MarketUI.Gold);
         AudioManager.StartLoop(item.PrepSound, item.PrepSound == "chop" ? 0.8f : item.PrepSound == "scratch" ? 0.35f : 0.6f);
-        for (float t = 0f; t < item.prepTime; t += Time.deltaTime)
+        for (float t = 0f; t < PrepTotal; t += Time.deltaTime)
         {
-            PrepProgress = t / item.prepTime;
+            PrepProgress = t / PrepTotal;
             yield return null;
         }
         PrepProgress = 1f;

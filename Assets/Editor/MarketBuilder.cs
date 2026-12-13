@@ -365,6 +365,7 @@ public static partial class MarketBuilder
         s.gameObject.AddComponent<UnityEngine.XR.Interaction.Toolkit.XRSimpleInteractable>();   // 射線指到時線條變白，提示可以點
         stall.row = row;
         stall.index = index;
+        if (info.hot) s.gameObject.AddComponent<StallQueueSpot>();   // 熱門攤位：前面排隊
         // 看不見的感應區：玩家看向攤位任何地方都能互動
         var zone = s.gameObject.AddComponent<BoxCollider>();
         zone.isTrigger = true;

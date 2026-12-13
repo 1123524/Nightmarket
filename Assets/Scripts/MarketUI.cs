@@ -387,9 +387,12 @@ public class MarketUI : MonoBehaviour
         if (prepBox.activeSelf)
         {
             var item = game.Preparing;
-            float left = item.prepTime * (1f - game.PrepProgress);
+            float left = game.PrepTotal * (1f - game.PrepProgress);
             string dots = new string('.', 1 + (int)(Time.time * 3f) % 3);
-            prepText.text = $"老闆{item.PrepVerb}{dots}　<color=#FFD24A>{item.name}</color>　<size=28>還要 {left:0.0} 秒</size>\n<size=24><color=#CCCCCC>{item.En}</color></size>";
+            int ahead = game.QueueAhead;
+            prepText.text = ahead > 0
+                ? $"排隊中{dots}　前面還有 <color=#FFD24A>{ahead}</color> 位客人　<size=28>還要 {left:0.0} 秒</size>\n<size=24><color=#CCCCCC>Waiting in line</color></size>"
+                : $"老闆{item.PrepVerb}{dots}　<color=#FFD24A>{item.name}</color>　<size=28>還要 {left:0.0} 秒</size>\n<size=24><color=#CCCCCC>{item.En}</color></size>";
             prepFill.anchorMax = new Vector2(game.PrepProgress, 1f);
         }
         if (phase != MarketPhase.Shopping) shownStall = null;

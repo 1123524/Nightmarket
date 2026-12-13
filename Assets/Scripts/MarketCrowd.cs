@@ -9,6 +9,32 @@ public class MarketCrowd : MonoBehaviour
     public int count = 24;
 
     Vector3[][] routes;
+    readonly System.Collections.Generic.List<CrowdWalker> walkers = new System.Collections.Generic.List<CrowdWalker>();
+    float refillTimer;
+
+    public const int MinQueue = 3;          // 熱門攤位至少排這麼多人
+    public const float RefillRadius = 10f;  // 從多遠內找路人來補
+
+    // 一個攤位每 2.5 秒做完一位，24 個路人隨機經過補不上，所以人太少時主動找附近路人去排
+    void Update()
+    {
+        refillTimer -= Time.deltaTime;
+        if (refillTimer > 0f) return;
+        refillTimer = 1f;
+        foreach (var spot in StallQueueSpot.All)
+        {
+            if (spot.Queue.Count >= MinQueue) continue;
+            CrowdWalker best = null;
+            float bestD = RefillRadius;
+            foreach (var w in walkers)
+            {
+                if (!w.Free) continue;
+                float d = Vector3.Distance(w.transform.position, spot.SlotPosition(spot.Queue.Count));
+                if (d < bestD) { bestD = d; best = w; }
+            }
+            if (best != null) best.JoinQueue(spot);
+        }
+    }
 
     void Start()
     {
@@ -33,9 +59,14 @@ public class MarketCrowd : MonoBehaviour
         };
 
         for (int i = 0; i < count; i++) Spawn(true);
+
+        // 熱門攤位開場就有 2–3 人在排（另外加，不佔逛街人數）
+        foreach (var spot in StallQueueSpot.All)
+            for (int n = Random.Range(2, 4); n > 0; n--)
+                Spawn(true).JoinQueueNow(spot);
     }
 
-    void Spawn(bool anywhere)
+    CrowdWalker Spawn(bool anywhere)
     {
         var go = Instantiate(characterModels[Random.Range(0, characterModels.Length)]);
         go.transform.localScale = Vector3.one * characterScale * Random.Range(0.92f, 1.08f);
@@ -46,16 +77,19 @@ public class MarketCrowd : MonoBehaviour
         animator.SetBool("Walking", true);
 
         var w = go.AddComponent<CrowdWalker>();
+        walkers.Add(w);
         w.crowd = this;
         w.route = routes[Random.Range(0, routes.Length)];
         w.speed = Random.Range(0.8f, 1.3f);
         w.offset = Random.Range(0.4f, 2.1f);   // 靠右走，比較不會迎面撞上
         animator.speed = w.speed / 1.1f;
         w.Place(anywhere ? Random.Range(0, w.route.Length - 1) : 0, anywhere ? Random.value : 0f);
+        return w;
     }
 
     public void Respawn(CrowdWalker w)
     {
+        walkers.Remove(w);
         Destroy(w.gameObject);
         Spawn(false);
     }

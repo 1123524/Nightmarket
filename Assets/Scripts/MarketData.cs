@@ -83,6 +83,7 @@ public class StallInfo
     public ShopItem[] items;
     public FacilityType facility;
     public string En => MarketData.StallEnglish(name);
+    public bool hot => System.Array.IndexOf(MarketData.HotStalls, name) >= 0;   // 熱門攤位：前面會排隊
 }
 
 // 夜市裡的所有攤位（左右兩排各 10 攤，依順序排列）
@@ -90,6 +91,9 @@ public class StallInfo
 public static partial class MarketData
 {
     public const int GamePrice = 50;
+
+    // 饒河夜市實際大排長龍的類型：雞排、胡椒餅（饒河招牌）、手搖飲、蚵仔煎
+    public static readonly string[] HotStalls = { "豪大雞排", "胡椒餅", "珍珠奶茶", "蚵仔煎" };
 
     // ---------- 英文名稱（給外國朋友看） ----------
 

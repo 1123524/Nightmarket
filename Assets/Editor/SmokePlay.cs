@@ -29,6 +29,8 @@ public static class SmokePlay
     static readonly List<string> errors = new List<string>();
     static string dir;
     static Vector3 headBefore;
+    static float soakStart = -1f, lastSnap;
+    static System.Collections.Generic.Dictionary<CrowdWalker, Vector3> snap;
 
     public static void Run()
     {
@@ -89,14 +91,60 @@ public static class SmokePlay
                 Debug.Log($"[Smoke] back distance={(game.player.HeadPosition - headBefore).magnitude:0.00} phase={game.Phase}");
                 Shot("10_back");
                 break;
-            case 610:
-                File.WriteAllText(Path.Combine(dir, "errors.txt"), string.Join("\n\n", errors));
-                Debug.Log($"[Smoke] done, errors={errors.Count}");
-                EditorApplication.update -= Tick;
-                SessionState.SetBool(Key, false);
-                EditorApplication.Exit(errors.Count == 0 ? 0 : 3);
+            case 610:   // 站到街上看隊伍（逛街狀態才能移動）
+                var o = game.player.GetComponent<Unity.XR.CoreUtils.XROrigin>();
+                var hot = Object.FindObjectsOfType<StallQueueSpot>()[0];
+                Vector3 eye = hot.SlotPosition(2) + hot.transform.forward * 3.5f + Vector3.up * 1.6f;
+                o.MoveCameraToWorldLocation(eye);
+                o.RotateAroundCameraUsingOriginUp(Mathf.DeltaAngle(game.player.Camera.transform.eulerAngles.y, Quaternion.LookRotation(hot.SlotPosition(2) - eye).eulerAngles.y));
+                Debug.Log("[Smoke] queue view at " + hot.name);
+                break;
+            case 660: Shot("11_queue_view"); break;
+            case 670:   // 排隊：在豪大雞排點炸雞排
+                foreach (var s in Object.FindObjectsOfType<Stall>())
+                    if (s.Info.name == "豪大雞排") game.OpenStall(s);
+                Debug.Log("[Smoke] queue at start=" + game.CurrentStall.GetComponent<StallQueueSpot>().Queue.Count);
+                game.TryBuy(game.CurrentStall.Info.items[0]);
+                Debug.Log($"[Smoke] prepTotal={game.PrepTotal:0.0} queueWait={game.QueueWait:0.0} ahead={game.QueueAhead}");
+                break;
+            case 700:
+                Shot("12_queue_wait");
+                Time.timeScale = 4f;
+                soakStart = Time.time;
+                snap = Positions(); lastSnap = Time.time;
                 break;
         }
+        if (soakStart >= 0f && Time.time - soakStart > 180f) Finish();
+        else if (soakStart >= 0f && Time.time - lastSnap >= 60f) StuckCheck();
+    }
+
+    static System.Collections.Generic.Dictionary<CrowdWalker, Vector3> Positions()
+    {
+        var d = new System.Collections.Generic.Dictionary<CrowdWalker, Vector3>();
+        foreach (var w in Object.FindObjectsOfType<CrowdWalker>()) d[w] = w.transform.position;
+        return d;
+    }
+
+    // 60 秒內完全沒動、又不在排隊的路人 = 卡住
+    static void StuckCheck()
+    {
+        int stuck = 0;
+        foreach (var kv in snap)
+            if (kv.Key != null && !kv.Key.InQueue && (kv.Key.transform.position - kv.Value).magnitude < 0.2f) stuck++;
+        Debug.Log($"[Smoke] t={Time.time - soakStart:0} stuck={stuck} queues=" + string.Join(",", System.Linq.Enumerable.Select(Object.FindObjectsOfType<StallQueueSpot>(), s => s.Queue.Count)));
+        if (stuck > 0) errors.Add($"{stuck} crowd walkers stuck");
+        snap = Positions(); lastSnap = Time.time;
+    }
+
+    static void Finish()
+    {
+        soakStart = -1f;
+        Time.timeScale = 1f;
+        File.WriteAllText(Path.Combine(dir, "errors.txt"), string.Join("\n\n", errors));
+        Debug.Log($"[Smoke] done, errors={errors.Count}");
+        EditorApplication.update -= Tick;
+        SessionState.SetBool(Key, false);
+        EditorApplication.Exit(errors.Count == 0 ? 0 : 3);
     }
 
     static void Shot(string name)
