@@ -59,7 +59,18 @@ public static class SmokePlay
             case 190: game.CloseStall(); break;
             case 200: game.GetType().GetMethod("SetPhase", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(game, new object[] { MarketPhase.Menu }); break;
             case 250: Shot("4_menu"); break;
-            case 260:
+            case 255: game.ResumeWalking(); break;
+            case 260:   // 走到導覽員旁邊、按 Talk
+                var origin = game.player.GetComponent<Unity.XR.CoreUtils.XROrigin>();
+                var npc = GameObject.Find("NPC").transform;
+                origin.MoveCameraToWorldLocation(npc.position + npc.forward * 2f + Vector3.up * 1.6f);
+                origin.RotateAroundCameraUsingOriginUp(Mathf.DeltaAngle(game.player.Camera.transform.eulerAngles.y, Quaternion.LookRotation(-npc.forward).eulerAngles.y + 20f));
+                break;
+            case 300: Shot("5_guide_near"); break;
+            case 305: Object.FindObjectOfType<DialogueManager>().StartDialogue(); break;
+            case 330: Shot("6_guide_typing"); break;
+            case 400: Shot("7_guide_line"); Debug.Log("[Smoke] talking=" + GameObject.Find("NPC").GetComponent<Animator>().GetBool("IsTalking")); break;
+            case 410:
                 File.WriteAllText(Path.Combine(dir, "errors.txt"), string.Join("\n\n", errors));
                 Debug.Log($"[Smoke] done, errors={errors.Count}");
                 EditorApplication.update -= Tick;

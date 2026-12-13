@@ -7,6 +7,7 @@ using UnityEngine;
 public static class MixamoAnimatorBuilder
 {
     public const string ControllerPath = "Assets/Animations/Mixamo.controller";
+    public const string GuideControllerPath = "Assets/Animations/Guide.controller";
 
     public static AnimationClip Clip(string name) =>
         AssetDatabase.LoadAllAssetsAtPath($"{MixamoImport.AnimDir}/Anim_{name}.fbx")
@@ -34,6 +35,22 @@ public static class MixamoAnimatorBuilder
         Instant(idle, greet).AddCondition(AnimatorConditionMode.If, 0, "Greet");
         Back(nod, idle);
         Back(greet, idle);
+        AssetDatabase.SaveAssets();
+    }
+
+    // 導覽員：照講義 3.8–3.9，Idle（預設）↔ Talking，用 IsTalking 切換、不勾 Has Exit Time
+    [MenuItem("Night Market/Build Guide Animator")]
+    public static void BuildGuide()
+    {
+        AssetDatabase.DeleteAsset(GuideControllerPath);
+        var ctrl = AnimatorController.CreateAnimatorControllerAtPath(GuideControllerPath);
+        ctrl.AddParameter("IsTalking", AnimatorControllerParameterType.Bool);
+        var sm = ctrl.layers[0].stateMachine;
+        var idle = sm.AddState("Idle"); idle.motion = Clip("Idle");
+        var talk = sm.AddState("Talking"); talk.motion = Clip("Talking");
+        sm.defaultState = idle;
+        Instant(idle, talk).AddCondition(AnimatorConditionMode.If, 0, "IsTalking");
+        Instant(talk, idle).AddCondition(AnimatorConditionMode.IfNot, 0, "IsTalking");
         AssetDatabase.SaveAssets();
     }
 

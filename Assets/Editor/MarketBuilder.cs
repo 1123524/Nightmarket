@@ -40,6 +40,8 @@ public static partial class MarketBuilder
         if (!AssetDatabase.IsValidFolder(SceneDir)) AssetDatabase.CreateFolder("Assets", "Scenes");
         font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
         MixamoAnimatorBuilder.Build();
+        MixamoAnimatorBuilder.BuildGuide();
+        TmpSetup.Run();
         controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(ControllerPath);
         characterModels = Characters.Select(c => AssetDatabase.LoadAssetAtPath<GameObject>($"{CharDir}/Char_{c}.fbx")).ToArray();
         toyController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(ToyControllerPath);
@@ -67,6 +69,7 @@ public static partial class MarketBuilder
         BuildStringLights();
 
         var player = BuildPlayer();
+        BuildGuide(player);
         var gameGo = new GameObject("MarketGame");
         var game = gameGo.AddComponent<MarketGame>();
         game.font = font;
@@ -669,6 +672,108 @@ public static partial class MarketBuilder
         cam.backgroundColor = new Color(0.03f, 0.03f, 0.08f);
 
         return origin.gameObject.AddComponent<XRPlayer>();
+    }
+
+    // ---------- 入口導覽員（Week 13：UI & Dialogue System with NPC）----------
+
+    const string GuideCharacter = "Ch06";   // 想換人改這裡（Ch02 / Ch06 / Ch08 / Ch38 / Peasant）
+
+    static void BuildGuide(XRPlayer player)
+    {
+        var sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        var tmpFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(TmpSetup.FontAssetPath);
+        var cam = player.GetComponent<Unity.XR.CoreUtils.XROrigin>().Camera;
+
+        // NPC：玩家出生點右前方，面向玩家（講義 3.5）
+        Vector3 spawn = new Vector3(AX * 0.5f, 0f, MarketLayout.EntranceZ + 2f);
+        Vector3 npcPos = new Vector3(-1.2f, 0f, MarketLayout.EntranceZ + 4.5f);
+        Vector3 toPlayer = spawn - npcPos; toPlayer.y = 0f; toPlayer.Normalize();
+        var npcModel = AssetDatabase.LoadAssetAtPath<GameObject>($"{CharDir}/Char_{GuideCharacter}.fbx");
+        var npc = (GameObject)PrefabUtility.InstantiatePrefab(npcModel);
+        npc.name = "NPC";
+        npc.transform.SetPositionAndRotation(npcPos, Quaternion.LookRotation(toPlayer));
+        var anim = npc.GetComponent<Animator>() ?? npc.AddComponent<Animator>();
+        anim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(MixamoAnimatorBuilder.GuideControllerPath);
+        anim.applyRootMotion = false;
+        MixamoAnimatorBuilder.Clip("Idle").SampleAnimation(npc, 0f);
+
+        // DialogueCanvas：XR UI Canvas（World Space），放在 NPC 旁邊、眼睛高度，正面朝玩家（講義 2.2）
+        Vector3 right = Vector3.Cross(Vector3.up, -toPlayer);   // 從玩家看過去的右手邊
+        var canvasGo = new GameObject("DialogueCanvas", typeof(RectTransform));
+        var canvas = canvasGo.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.worldCamera = cam;
+        canvasGo.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 2f;
+        canvasGo.AddComponent<UnityEngine.XR.Interaction.Toolkit.UI.TrackedDeviceGraphicRaycaster>();
+        var crt = (RectTransform)canvasGo.transform;
+        crt.sizeDelta = new Vector2(1400, 560);
+        crt.localScale = Vector3.one * 0.001f;
+        crt.SetPositionAndRotation(npcPos + toPlayer * 0.4f + right * 1.15f + Vector3.up * 1.45f, Quaternion.LookRotation(-toPlayer));
+
+        // DialoguePanel（講義 2.2–2.4）
+        var panel = UiImage("DialoguePanel", crt, new Vector2(0, -60), new Vector2(1400, 420));
+        UIStyle.Panel(panel, sprite);
+        var tag = UiImage("SpeakerTag", panel.rectTransform, new Vector2(-480, 150), new Vector2(360, 80));
+        tag.sprite = sprite; tag.type = UnityEngine.UI.Image.Type.Sliced; tag.color = UIStyle.SkyBlue;
+        var speaker = UiText("SpeakerText", tag.rectTransform, Vector2.zero, new Vector2(340, 70), 36, tmpFont, Color.black, TMPro.TextAlignmentOptions.Center, true);
+        var body = UiText("DialogueText", panel.rectTransform, new Vector2(0, 10), new Vector2(1280, 180), 40, tmpFont, Color.white, TMPro.TextAlignmentOptions.TopLeft, false);
+        var next = UiButton("NextButton", panel.rectTransform, new Vector2(530, -140), new Vector2(260, 80), "Next", 36, tmpFont, sprite);
+
+        // TalkButton 在 DialogueCanvas 底下、panel 上方（講義 2.4.2）
+        var talk = UiButton("TalkButton", crt, new Vector2(0, 220), new Vector2(420, 60), "跟導覽員聊聊", 40, tmpFont, sprite);
+
+        var dm = canvasGo.AddComponent<DialogueManager>();
+        dm.lines = GuideLines.All;
+        dm.typingSpeed = 0.03f;
+        dm.dialoguePanel = panel.gameObject;
+        dm.speakerText = speaker;
+        dm.dialogueText = body;
+        dm.nextButtonText = next.GetComponentInChildren<TMPro.TMP_Text>();
+        dm.talkButton = talk.gameObject;
+        dm.player = cam.transform;
+        dm.npc = npc.transform;
+        dm.npcAnimator = anim;
+        dm.interactionDistance = 3f;   // 講義 3.11；程式預設 2 太近（頭高 1.6 m 和腳底算距離）
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(next.onClick, dm.Next);
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(talk.onClick, dm.StartDialogue);
+    }
+
+    static UnityEngine.UI.Image UiImage(string name, RectTransform parent, Vector2 pos, Vector2 size)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        return go.AddComponent<UnityEngine.UI.Image>();
+    }
+
+    static TMPro.TextMeshProUGUI UiText(string name, RectTransform parent, Vector2 pos, Vector2 size, float fontSize, TMPro.TMP_FontAsset font, Color color, TMPro.TextAlignmentOptions align, bool bold)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        var t = go.AddComponent<TMPro.TextMeshProUGUI>();
+        t.font = font;
+        t.fontSize = fontSize;
+        t.color = color;
+        t.alignment = align;
+        t.fontStyle = bold ? TMPro.FontStyles.Bold : TMPro.FontStyles.Normal;
+        t.raycastTarget = false;
+        return t;
+    }
+
+    static UnityEngine.UI.Button UiButton(string name, RectTransform parent, Vector2 pos, Vector2 size, string label, float fontSize, TMPro.TMP_FontAsset font, Sprite sprite)
+    {
+        var img = UiImage(name, parent, pos, size);
+        var b = img.gameObject.AddComponent<UnityEngine.UI.Button>();
+        b.targetGraphic = img;
+        UIStyle.Button(b, sprite);
+        var t = UiText("Text (TMP)", img.rectTransform, Vector2.zero, size, fontSize, font, UIStyle.ButtonText, TMPro.TextAlignmentOptions.Center, true);
+        t.text = label;
+        return b;
     }
 
     // ---------- 預覽與打包 ----------
