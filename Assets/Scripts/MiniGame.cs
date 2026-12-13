@@ -56,13 +56,5 @@ public abstract class MiniGame : MonoBehaviour
         fx.AddComponent<PopFx>().maxSize = size;
     }
 
-    static Material unlit;
-    public static Material UnlitMaterial
-    {
-        get
-        {
-            if (unlit == null) unlit = new Material(Shader.Find("Sprites/Default"));
-            return unlit;
-        }
-    }
+    public static Material UnlitMaterial => MarketGame.Instance.unlitMaterial;
 }

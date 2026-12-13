@@ -41,8 +41,7 @@ public class Barker : MonoBehaviour
         bg.transform.SetParent(bubble.transform, false);
         bg.transform.localPosition = new Vector3(0, 0, 0.01f);
         bg.transform.localScale = new Vector3(1.6f, 0.32f, 1f);
-        var mat = new Material(Shader.Find("Unlit/Color")) { color = Color.white };
-        bg.GetComponent<Renderer>().sharedMaterial = mat;
+        bg.GetComponent<Renderer>().sharedMaterial = MarketGame.Instance.unlitMaterial;   // 預設白色
         var tgo = new GameObject("Text");
         tgo.transform.SetParent(bubble.transform, false);
         text = tgo.AddComponent<TextMesh>();

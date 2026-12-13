@@ -58,7 +58,7 @@ public static partial class MarketBuilder
         for (int row = 0; row < MarketData.Rows.Length; row++)
             for (int i = 0; i < MarketData.Rows[row].Length; i++)
                 BuildStall(row, i);
-        BuildGate(new Vector3(0, 0, MarketLayout.EntranceZ), "星光夜市", "Starlight Night Market・出入口 Entrance", 9.5f);
+        BuildGate(new Vector3(0, 0, MarketLayout.EntranceZ), "饒河街觀光夜市", "Raohe St. Night Market（參考設計）", 9.5f);   // 以饒河夜市為藍本
         BuildGate(new Vector3(AX, 0, MarketLayout.GateZ), "美食街", "Food Street");
         BuildGate(new Vector3(BX, 0, MarketLayout.GateZ), "老街", "Old Street");
         BuildEntrancePlaza();
@@ -74,6 +74,7 @@ public static partial class MarketBuilder
         var game = gameGo.AddComponent<MarketGame>();
         game.font = font;
         game.player = player;
+        game.unlitMaterial = UnlitMat();
         gameGo.AddComponent<MarketUI>().panelSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");   // Week 13 的圓角
 
         var crowd = new GameObject("Crowd").AddComponent<MarketCrowd>();
@@ -269,6 +270,15 @@ public static partial class MarketBuilder
 
     static GameObject Character(Transform parent, Vector3 localPos, float yRot) =>
         Spawn(characterModels, controller, 1f, parent, localPos, yRot);
+
+    static Material UnlitMat()
+    {
+        string path = $"{MatDir}/Unlit.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null) { m = new Material(Shader.Find("Sprites/Default")); AssetDatabase.CreateAsset(m, path); }
+        m.color = Color.white;
+        return m;
+    }
 
     // 攤位老闆：會對走近的玩家叫賣（字幕泡泡＋揮手）
     static GameObject Vendor(Transform parent, StallInfo info, Vector3 localPos, float yRot)
@@ -855,7 +865,7 @@ public static partial class MarketBuilder
         string outPath = System.Environment.GetEnvironmentVariable("BUILD_OUT") ?? "Builds/NightMarket.app";
         PlayerSettings.runInBackground = true;
         PlayerSettings.productName = "星光夜市";
-        var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, outPath, BuildTarget.StandaloneOSX, BuildOptions.Development);
+        var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, outPath, BuildTarget.StandaloneOSX, BuildOptions.None);   // 展示版：不要 Development 的錯誤主控台
         Debug.Log("[Market] Build result: " + report.summary.result);
     }
 

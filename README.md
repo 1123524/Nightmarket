@@ -1,6 +1,6 @@
 # 星光夜市 Taiwan Night Market Walk
 
-Unity 2022.3 第一人稱逛夜市遊戲（PC：滑鼠＋鍵盤）
+Unity 2022.3 XR 逛夜市遊戲（XR Interaction Toolkit；PC 展示用 XR Device Simulator，滑鼠＋鍵盤操作）
 
 ## 開啟方式
 1. Unity Hub → Add → 選這個資料夾（NightMarket）
@@ -10,19 +10,20 @@ Unity 2022.3 第一人稱逛夜市遊戲（PC：滑鼠＋鍵盤）
 ## 玩法
 1. 開場先設定今晚要帶多少錢（NT$100～5000）
 2. 走在夜市街上，兩條街共 40 個攤位：吃的、玩的、買的都有
-3. 看著攤位按 **E**（或左鍵）進去逛，買東西會從錢包扣錢
-4. 小吃都是現做的：付錢後要等老闆製作（1.5～6 秒，看進度條），做好老闆會點頭
+3. 按 Tab 切到手，用射線指著攤位按**左鍵**進去逛，買東西會從錢包扣錢
+4. 小吃都是現做的：付錢後要等老闆製作（1.5～6 秒，看進度條），做好老闆會點頭；熱門攤位要先排隊，每位客人多等 2.5 秒
 5. 吃東西會增加「飽足度」，太飽就吃不下，走一走會慢慢消化
-6. 錢花光、或走到街尾出口按 E，就會結算今晚的收穫與稱號
+6. 錢花光、或走到出口按「回家結算」，就會結算今晚的收穫與稱號
+7. 入口有導覽員，走近按「跟導覽員聊聊」會說明怎麼逛；經過攤位時老闆會叫賣（字幕泡泡）
 
-## 操作
+## 操作（XR Device Simulator）
 | 按鍵 | 功能 |
 |---|---|
-| WASD / Shift | 走路 / 快走 |
-| 滑鼠 | 看 |
-| E 或左鍵 | 逛攤位 |
-| Tab（按住） | 看包包裡的戰利品 |
-| Esc | 選單（繼續逛／回家結算），商店中為離開 |
+| Tab | 切換控制：頭 → 左手 → 右手（切到手才有射線） |
+| 按住右鍵＋移動滑鼠 | 轉頭 |
+| WASD | 走路 |
+| 左鍵 | 射線點攤位、點按鈕、小遊戲射擊（彈珠台按住蓄力、放開發射） |
+| Esc | 選單（繼續逛／回家結算／包包），商店中為離開 |
 
 ## 配置（三排攤位、兩條街、盡頭廣場）
 ```
@@ -33,6 +34,18 @@ Unity 2022.3 第一人稱逛夜市遊戲（PC：滑鼠＋鍵盤）
 - 玩家從**入口大牌樓**進來，入口廣場和盡頭廣場都把兩條街連起來；建議走美食街到盡頭，再轉進老街逛回來（左進右出）
 - 人潮會從入口、出口、廣場出入口三個地方湧入，在兩條街之間走動
 - 美食街和老街各 20 攤，總共 40 攤
+
+## 真實性依據（以饒河街觀光夜市為藍本）
+| 遊戲中的設計 | 饒河夜市的實際情況 | 來源 |
+|---|---|---|
+| 中間一排攤位背對背，兩側各一條走道（`MarketLayout` 三排兩街） | 饒河街中央有一排攤位，兩側形成兩條走道 | [Taiwan Obsessed](https://www.taiwanobsessed.com/raohe-night-market-taipei/) |
+| 一條街進、一條街出，人潮大致單向（`MarketCrowd` 路線） | 一條走道走進去、另一條走出來 | [Taiwan Obsessed](https://www.taiwanobsessed.com/raohe-night-market-taipei/) |
+| 入口旁的廟口 | 夜市入口旁是松山慈祐宮，夜市是在廟旁發展起來的 | [Taipei Travel](https://www.travel.taipei/en/attraction/details/490)、[Odyssey Traveller](https://www.odysseytraveller.com/articles/raohe-night-market/) |
+| 胡椒餅是熱門攤位、要排隊 | 入口處慈祐宮旁的福州世祖胡椒餅每天大排長龍 | [想吃美食](https://wanteatfood.com/34895)、[海綿飽飽](https://hamibobo.tw/fuzhou-shizu-pepper-cake/) |
+
+- 雞排、珍珠奶茶、蚵仔煎設為熱門攤位是依「台灣夜市常見排隊品項」的一般認知，沒有找到饒河夜市特定攤位的來源。
+- 攤位位置、價格、店名是自己設計，不是照實際店家排列。
+- 遊戲名稱仍是「星光夜市」，入口牌樓寫「饒河街觀光夜市（參考設計）」表示藍本。
 
 ## 簡介卡
 買完（或老闆做好）之後會跳出簡介卡：左邊是成品的實際照片，右邊是中英文簡介。
@@ -55,16 +68,21 @@ Unity 2022.3 第一人稱逛夜市遊戲（PC：滑鼠＋鍵盤）
 配置與尺寸：`Assets/Scripts/MarketLayout.cs`
 
 ## 音效
-背景音樂、腳步聲、按鈕聲、付錢聲、油炸／炭烤／搖飲料／滷味的製作聲、刮刮樂刮卡聲、做好的「叮」聲，以及每個小遊戲的音效。
-音效檔在 `Assets/Resources/Audio`，由 `AudioManager` 自動載入，用檔名就能播放。
+腳步聲、按鈕聲、付錢聲、油炸／炭烤／搖飲料／滷味的製作聲、刮刮樂刮卡聲、做好的「叮」聲，以及每個小遊戲的音效。
+音效檔在 `Assets/Resources/Audio`，由 `AudioManager` 自動載入，用檔名就能播放。背景音樂目前關閉（`AudioManager.PlayMusic = false`）。
 
 ## 專案結構
-- `Assets/Scripts/`：遊戲程式（MarketGame 流程、PlayerWalker 移動、Stall 攤位、MarketUI 介面、三個小遊戲）
+- `Assets/Scripts/`：遊戲程式（MarketGame 流程、XRPlayer 移動與射線、Stall 攤位、MarketUI 介面、小遊戲、StallQueue 排隊、Barker 叫賣、DialogueManager 導覽員對話）
+- `Assets/Environment/`：預留 360 實景遠景（放 `Sky360.mat` 就會取代方塊大樓，見該資料夾 README）
+- `Assets/Editor/Tests/`：EditMode 測試（Window > General > Test Runner）
 - `Assets/Editor/MarketBuilder.cs`：選單 **Night Market > Rebuild Market Scene** 可一鍵重建場景（會覆蓋手動修改）
 - `Assets/ChefPrototype/`：先前的「夜市小吃攤老闆」版本原型（另一種玩法，保留參考）
 
 ## 素材來源
-- 3D 模型：Kenney Food Kit、Blocky Characters（www.kenney.nl，CC0）
+- 人物與動作：Mixamo（Adobe，免費用於專案）
+- 3D 模型：Kenney Food Kit；公仔用 Blocky Characters（www.kenney.nl，CC0）
+- XR：Unity XR Interaction Toolkit 2.6.4 Starter Assets、XR Device Simulator
+- 導覽員對話：課堂提供的 `DialogueManager`（IN309 Week 13，原檔在 `docs/teacher/`）
 - 字型：Noto Sans TC（Google Fonts，SIL Open Font License）
 - 音效：Kenney Audio packs（CC0）、OpenGameArt「100 CC0 SFX #2」（CC0）
 - 背景音樂：OpenGameArt「Asianoriental1」（CC0）

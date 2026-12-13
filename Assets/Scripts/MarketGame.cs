@@ -21,6 +21,7 @@ public class MarketGame : MonoBehaviour
 
     public Font font;
     public XRPlayer player;
+    public Material unlitMaterial;   // 不受光的材質（泡泡、特效）；由 MarketBuilder 指定，打包時才不會被剝掉
     public float digestPerSecond = 0.25f;
 
     public MarketPhase Phase { get; private set; } = MarketPhase.Setup;
