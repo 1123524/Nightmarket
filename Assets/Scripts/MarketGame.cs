@@ -20,7 +20,7 @@ public class MarketGame : MonoBehaviour
     public static MarketGame Instance { get; private set; }
 
     public Font font;
-    public PlayerWalker player;
+    public XRPlayer player;
     public float digestPerSecond = 0.25f;
 
     public MarketPhase Phase { get; private set; } = MarketPhase.Setup;
@@ -56,14 +56,12 @@ public class MarketGame : MonoBehaviour
     }
 
     MarketUI ui;
-    Camera cam;
 
     void Awake()
     {
         Instance = this;
         Time.timeScale = 1f;
         QualitySettings.pixelLightCount = 8;
-        cam = player.GetComponentInChildren<Camera>();
     }
 
     void Start()
@@ -113,13 +111,14 @@ public class MarketGame : MonoBehaviour
     {
         Phase = p;
         SetCursor(p == MarketPhase.Walking);
-        player.enabled = p == MarketPhase.Walking;
+        player.SetLocomotion(p == MarketPhase.Walking);
     }
 
+    // XR Device Simulator 自己處理滑鼠（按住右鍵轉頭），游標一律不鎖
     static void SetCursor(bool locked)
     {
-        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
-        Cursor.visible = !locked;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 
     public void ResumeWalking() => SetPhase(MarketPhase.Walking);
@@ -340,7 +339,8 @@ public class MarketGame : MonoBehaviour
         CurrentGame = game;
         Phase = MarketPhase.MiniGame;
         SetCursor(false);
-        StartCoroutine(MoveCamera(game.viewPoint.position, game.viewPoint.rotation, () => game.Begin()));
+        player.TeleportHeadTo(game.viewPoint.position, game.viewPoint.rotation);
+        game.Begin();
     }
 
     public void EndMiniGame(MiniGame game, string prize, string result)
@@ -355,25 +355,8 @@ public class MarketGame : MonoBehaviour
     public void LeaveMiniGame()
     {
         CurrentGame = null;
-        StartCoroutine(MoveCamera(player.HeadPosition, player.HeadRotation, () =>
-        {
-            player.ResetCamera();
-            CloseStall();
-        }));
-    }
-
-    IEnumerator MoveCamera(Vector3 pos, Quaternion rot, System.Action done)
-    {
-        Vector3 p0 = cam.transform.position;
-        Quaternion r0 = cam.transform.rotation;
-        for (float t = 0f; t < 1f; t += Time.deltaTime / 0.5f)
-        {
-            float k = Mathf.SmoothStep(0f, 1f, t);
-            cam.transform.SetPositionAndRotation(Vector3.Lerp(p0, pos, k), Quaternion.Slerp(r0, rot, k));
-            yield return null;
-        }
-        cam.transform.SetPositionAndRotation(pos, rot);
-        done?.Invoke();
+        player.ResetCamera();
+        CloseStall();
     }
 
     // ---------- 結算 ----------

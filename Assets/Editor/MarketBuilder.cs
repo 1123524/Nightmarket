@@ -359,6 +359,7 @@ public static partial class MarketBuilder
         var s = Group("Stall_" + info.name).transform;
         s.SetPositionAndRotation(pos, rot);
         var stall = s.gameObject.AddComponent<Stall>();
+        s.gameObject.AddComponent<UnityEngine.XR.Interaction.Toolkit.XRSimpleInteractable>();   // 射線指到時線條變白，提示可以點
         stall.row = row;
         stall.index = index;
         // 看不見的感應區：玩家看向攤位任何地方都能互動
@@ -636,30 +637,24 @@ public static partial class MarketBuilder
 
     // ---------- 玩家 ----------
 
-    static PlayerWalker BuildPlayer()
-    {
-        var player = new GameObject("Player");
-        player.transform.position = new Vector3(AX * 0.5f, 0.9f, MarketLayout.EntranceZ + 2f);   // 從入口大牌樓進來
-        player.transform.rotation = Quaternion.Euler(0, 15f, 0);
-        var cc = player.AddComponent<CharacterController>();
-        cc.height = 1.7f;
-        cc.radius = 0.3f;
+    const string XRSetupPath = "Assets/Samples/XR Interaction Toolkit/2.6.4/Starter Assets/Prefabs/XR Interaction Setup.prefab";
 
-        var camGo = new GameObject("Main Camera");
-        camGo.tag = "MainCamera";
-        camGo.transform.SetParent(player.transform, false);
-        camGo.transform.localPosition = new Vector3(0, 0.72f, 0);
-        var cam = camGo.AddComponent<Camera>();
+    // XR 玩家：老師 Week 13 用的 XR Interaction Setup（XR Origin＋Interaction Manager＋XR EventSystem）
+    static XRPlayer BuildPlayer()
+    {
+        var setup = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(XRSetupPath));
+        setup.transform.SetPositionAndRotation(new Vector3(AX * 0.5f, 0f, MarketLayout.EntranceZ + 2f), Quaternion.Euler(0, 15f, 0));   // 從入口大牌樓進來
+        var origin = setup.GetComponentInChildren<Unity.XR.CoreUtils.XROrigin>();
+        origin.CameraYOffset = 1.6f;   // 眼睛高度
+
+        var cam = origin.Camera;
         cam.fieldOfView = 65f;
         cam.nearClipPlane = 0.05f;
         cam.farClipPlane = 200f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.03f, 0.03f, 0.08f);
-        camGo.AddComponent<AudioListener>();
 
-        var walker = player.AddComponent<PlayerWalker>();
-        walker.cameraPivot = camGo.transform;
-        return walker;
+        return origin.gameObject.AddComponent<XRPlayer>();
     }
 
     // ---------- 預覽與打包 ----------
@@ -672,8 +667,8 @@ public static partial class MarketBuilder
         var cam = Camera.main;
         Capture(cam, dir + "/market_start.png");
 
-        var player = Object.FindObjectOfType<PlayerWalker>().transform;
-        player.position = new Vector3(AX + 0.5f, 0.9f, 14f);
+        var player = Object.FindObjectOfType<XRPlayer>().transform;
+        player.position = new Vector3(AX + 0.5f, 0f, 14f);
         player.rotation = Quaternion.Euler(0, 15, 0);
         Capture(cam, dir + "/market_street.png");
 
@@ -681,12 +676,12 @@ public static partial class MarketBuilder
         Capture(cam, dir + "/market_left.png");
 
         // 老街：從廣場往出口看
-        player.position = new Vector3(BX - 0.5f, 0.9f, LastStallZ - 10f);
+        player.position = new Vector3(BX - 0.5f, 0f, LastStallZ - 10f);
         player.rotation = Quaternion.Euler(0, 180, 0);
         Capture(cam, dir + "/market_oldstreet.png");
 
         // 盡頭廣場
-        player.position = new Vector3(AX + 1f, 0.9f, PlazaStartZ - 1f);
+        player.position = new Vector3(AX + 1f, 0f, PlazaStartZ - 1f);
         player.rotation = Quaternion.Euler(0, 60, 0);
         Capture(cam, dir + "/market_plaza.png");
 

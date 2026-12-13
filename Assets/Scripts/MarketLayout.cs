@@ -63,6 +63,14 @@ public static class MarketLayout
         return new Vector3(best.x, p.y, best.y);
     }
 
+    // XR 頭部跑出可走範圍時，XR Origin 要往回推多少（只算水平）
+    public static Vector3 OriginCorrection(Vector3 headPos)
+    {
+        var d = ClampToWalkable(headPos) - headPos;
+        d.y = 0f;
+        return d;
+    }
+
     // 在出口附近：入口廣場的大牌樓外，或盡頭廣場的另一頭
     public static bool IsAtExit(Vector3 p) => p.z < EntranceZ - 1f || p.z > PlazaEndZ + 1f;
 }

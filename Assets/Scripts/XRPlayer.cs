@@ -1,0 +1,197 @@
+using Unity.XR.CoreUtils;
+using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit;
+
+// XR 版的玩家：取代原本的 PlayerWalker。
+// 移動交給 XRI 的 Locomotion（搖桿）與 XR Device Simulator（WASD 平移頭部）；
+// 這裡負責：不讓頭走出夜市、找出射線指到的攤位、商店/小遊戲時把頭固定住、腳步聲。
+[RequireComponent(typeof(XROrigin))]
+public class XRPlayer : MonoBehaviour
+{
+    public float interactDistance = 4f;
+    public float moveSpeed = 1.4f;
+    public float snapTurnAmount = 45f;
+
+    XROrigin origin;
+    Transform head;
+    XRRayInteractor[] rays;            // [0] 右手、[1] 左手
+    ActionBasedController[] hands;     // 同上
+    LocomotionProvider[] providers;
+    int activeHand;
+
+    bool locked;                       // 商店、小遊戲、選單時：頭固定在 lockHead
+    Vector3 lockHead;
+    bool hasReturn;                    // TeleportHeadTo 之前的位置，ResetCamera 用
+    Vector3 returnHead;
+    float returnYaw;
+
+    Vector3 lastHead;
+    float stepDistance;
+
+    public Stall LookedAtStall { get; private set; }
+    public bool AtExit => MarketLayout.IsAtExit(HeadPosition);
+    public Vector3 HeadPosition => head.position;
+    public Quaternion HeadRotation => head.rotation;
+    public Camera Camera => origin.Camera;
+
+    public Ray PointerRay
+    {
+        get
+        {
+            var ray = rays[activeHand] != null ? rays[activeHand] : rays[0];
+            var t = ray != null ? ray.rayOriginTransform : head;
+            return new Ray(t.position, t.forward);
+        }
+    }
+
+    // 模擬器的左鍵 = 目前控制的那隻手按 Trigger
+    public bool TriggerDown
+    {
+        get
+        {
+            for (int i = 0; i < hands.Length; i++)
+                if (Pressed(hands[i], true)) { activeHand = i; return true; }
+            return false;
+        }
+    }
+
+    public bool TriggerHeld
+    {
+        get
+        {
+            for (int i = 0; i < hands.Length; i++)
+                if (Pressed(hands[i], false)) { activeHand = i; return true; }
+            return false;
+        }
+    }
+
+    static bool Pressed(ActionBasedController c, bool thisFrame)
+    {
+        var a = c != null ? c.activateAction.action : null;
+        if (a == null) return false;
+        return thisFrame ? a.WasPressedThisFrame() : a.IsPressed();
+    }
+
+    void Awake()
+    {
+        origin = GetComponent<XROrigin>();
+        head = origin.Camera.transform;
+        providers = GetComponentsInChildren<LocomotionProvider>(true);
+
+        rays = new XRRayInteractor[2];
+        hands = new ActionBasedController[2];
+        foreach (var c in GetComponentsInChildren<ActionBasedController>(true))
+        {
+            int i = c.name.Contains("Left") ? 1 : 0;
+            hands[i] = c;
+            foreach (var r in c.GetComponentsInChildren<XRRayInteractor>(true))
+                if (!r.name.Contains("Teleport")) rays[i] = r;
+        }
+        foreach (var r in rays)
+            if (r != null) r.raycastTriggerInteraction = QueryTriggerInteraction.Collide;   // 攤位的感應區是 trigger
+
+        foreach (var p in providers)
+        {
+            if (p is ActionBasedContinuousMoveProvider move) move.moveSpeed = moveSpeed;
+            if (p is ActionBasedSnapTurnProvider snap) snap.turnAmount = snapTurnAmount;
+        }
+    }
+
+    void Start()
+    {
+        lastHead = head.position;
+    }
+
+    // 開關移動：關掉時把頭固定在目前位置（模擬器的 WASD 會直接移動頭，不經過 Locomotion）
+    public void SetLocomotion(bool on)
+    {
+        foreach (var p in providers) p.enabled = on;
+        if (!on && !locked) lockHead = head.position;
+        locked = !on;
+        if (locked) LookedAtStall = null;
+    }
+
+    // 小遊戲：把頭移到 viewPoint、面向 rot 的水平方向
+    public void TeleportHeadTo(Vector3 pos, Quaternion rot)
+    {
+        if (!hasReturn)
+        {
+            hasReturn = true;
+            returnHead = head.position;
+            returnYaw = head.eulerAngles.y;
+        }
+        MoveHead(pos, rot.eulerAngles.y);
+    }
+
+    // 回到 TeleportHeadTo 之前的位置
+    public void ResetCamera()
+    {
+        if (!hasReturn) return;
+        hasReturn = false;
+        MoveHead(returnHead, returnYaw);
+    }
+
+    void MoveHead(Vector3 pos, float yaw)
+    {
+        origin.RotateAroundCameraUsingOriginUp(Mathf.DeltaAngle(head.eulerAngles.y, yaw));
+        origin.MoveCameraToWorldLocation(pos);
+        lockHead = pos;
+        lastHead = pos;
+    }
+
+    void LateUpdate()
+    {
+        Vector3 h = head.position;
+        Vector3 fix;
+        if (locked)
+        {
+            fix = lockHead - h;
+            fix.y = 0f;
+        }
+        else fix = MarketLayout.OriginCorrection(h);
+        if (fix != Vector3.zero) transform.position += fix;
+
+        if (locked) { lastHead = head.position; return; }
+
+        Footsteps();
+        FindStall();
+        if (TriggerDown && !OverUI())
+        {
+            if (LookedAtStall) LookedAtStall.Interact();
+        }
+    }
+
+    void Footsteps()
+    {
+        Vector3 d = head.position - lastHead;
+        d.y = 0f;
+        lastHead = head.position;
+        stepDistance += d.magnitude;
+        if (stepDistance > 0.75f)
+        {
+            stepDistance = 0f;
+            AudioManager.PlayVaried("footstep_" + Random.Range(0, 5), 0.45f);
+        }
+    }
+
+    void FindStall()
+    {
+        LookedAtStall = null;
+        foreach (int i in new[] { activeHand, 1 - activeHand })
+        {
+            var r = rays[i];
+            if (r == null || !r.isActiveAndEnabled) continue;
+            if (!r.TryGetCurrent3DRaycastHit(out RaycastHit hit)) continue;
+            if (Vector3.Distance(r.rayOriginTransform.position, hit.point) > interactDistance) continue;
+            var s = hit.collider.GetComponentInParent<Stall>();
+            if (s) { LookedAtStall = s; activeHand = i; return; }
+        }
+    }
+
+    bool OverUI()
+    {
+        foreach (var r in rays)
+            if (r != null && r.IsOverUIGameObject()) return true;
+        return false;
+    }
+}

@@ -6,16 +6,18 @@
 ## 現況數字
 - 攤位：80（改造前）
 - 程式碼：`Assets/Scripts` + `Assets/Editor` 共 6,827 行（改造前）
-- EditMode 測試：12
+- EditMode 測試：14
 
 ## 已完成
 - [x] Task 1 備份、git（LFS）、Unity Test Framework
 - [x] Task 2 攤位 80 → 40（每排 10）
+- [x] Task 5 XRPlayer 取代 PlayerWalker（XR Interaction Setup、射線＋左鍵逛攤、頭部限制在街道內）
 - [x] Task 4 XR 套件：XRI 2.6.4、OpenXR 1.14.3、XR Device Simulator（Build 也會出現）、Input = Both
 - [x] Task 3 Mixamo 真人（5 角色、8 動作、`Mixamo.controller`；路人 24 人；公仔攤小公仔仍是方塊人）
 
 ## 未完成
-- [ ] Task 5–11（見計畫）
+- [ ] Task 6–11（見計畫）
+- [ ] Task 5 待確認：Simulator 實際操作（走路、被擋、點攤位、商店時不能走、小遊戲視角）
 - [ ] Task 3 待確認：Unity Play 實測 FPS（目標 ≥ 45）
 
 ## 已知限制

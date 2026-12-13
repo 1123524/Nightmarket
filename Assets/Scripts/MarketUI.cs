@@ -345,7 +345,7 @@ public class MarketUI : MonoBehaviour
         if (phase == MarketPhase.Walking)
         {
             if (game.player.LookedAtStall) promptText.text = game.player.LookedAtStall.Prompt;
-            else if (game.player.AtExit) promptText.text = "【E】走出夜市，回家結算";
+            else if (game.player.AtExit) promptText.text = "【Esc】選單 → 回家結算";
         }
 
         if (phase == MarketPhase.Shopping && (game.CurrentStall != shownStall || game.Money != shownMoney || game.IsPreparing != shownPreparing)) RefreshShop();
