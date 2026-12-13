@@ -133,7 +133,7 @@ public class MarketUI : MonoBehaviour
 
         var help = Label(hud.transform, 24, TextAnchor.LowerLeft, new Color(1f, 1f, 1f, 0.75f));
         Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(560, 40), new Vector2(1080, 40));
-        help.text = "Tab 切換到手　按住右鍵 轉頭　WASD 走路　左鍵 點攤位／按鈕　Esc 選單（包包）";
+        help.text = "Tab 切換到手　按住右鍵 轉頭　WASD 走路　左鍵 點攤位／按鈕　M 選單（包包）";
 
         toastText = Label(root, 44, TextAnchor.MiddleCenter, Gold);
         Place(toastText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(1600, 70));   // 上方，不擋面板按鈕
@@ -180,7 +180,7 @@ public class MarketUI : MonoBehaviour
 
         var help = Label(t, 30, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.8f));
         Place(help.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -380), new Vector2(1800, 130));
-        help.text = "怎麼玩：①按 Tab 切換到手，才會出現射線　②按住右鍵轉頭、WASD 走路\n③射線指著攤位或按鈕，按左鍵　④錢花光或走到出口，按 Esc 回家結算";
+        help.text = "怎麼玩：①按 Tab 切換到手，才會出現射線　②按住右鍵轉頭、WASD 走路\n③射線指著攤位或按鈕，按左鍵　④錢花光或走到出口按「回家結算」，M 開選單";
         RefreshBudget();
     }
 
@@ -376,7 +376,7 @@ public class MarketUI : MonoBehaviour
         walletText.text = $"錢包  NT${game.Money}";
         fullFill.anchorMax = new Vector2(game.Fullness / 100f, 1f);
         fullFillImage.color = game.Fullness > 85f ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.6f, 0.2f);
-        bagText.text = $"戰利品 {game.Purchases.Count(p => p.isPrize || p.kind != StallKind.Game)} 件（Esc）";
+        bagText.text = $"戰利品 {game.Purchases.Count(p => p.isPrize || p.kind != StallKind.Game)} 件（M）";
 
         promptText.text = "";
         exitButton.SetActive(phase == MarketPhase.Walking && game.player.AtExit);

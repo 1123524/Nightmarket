@@ -50,7 +50,11 @@ public static class SmokePlay
         var game = MarketGame.Instance;
         switch (frame)
         {
-            case 60: Shot("1_setup"); break;
+            case 60:
+                Shot("1_setup");
+                Debug.Log($"[Smoke] setup locked={game.player.Locked} headY={game.player.HeadPosition.y:0.00}");
+                if (!game.player.Locked) errors.Add("player can move during Setup");
+                break;
             case 70: game.BeginWalking(); break;
             case 120: Shot("2_walking"); break;
             case 130:

@@ -64,10 +64,14 @@ public static class MarketLayout
     }
 
     // XR 頭部跑出可走範圍時，XR Origin 要往回推多少（只算水平）
+    // 頭的高度範圍（模擬器 Q/E 會上下移動頭，不能穿進屋頂或地板）
+    public const float MinHeadHeight = 1.2f, MaxHeadHeight = 2.0f;
+    public static float HeightCorrection(float headY) => Mathf.Clamp(headY, MinHeadHeight, MaxHeadHeight) - headY;
+
     public static Vector3 OriginCorrection(Vector3 headPos)
     {
         var d = ClampToWalkable(headPos) - headPos;
-        d.y = 0f;
+        d.y = HeightCorrection(headPos.y);
         return d;
     }
 

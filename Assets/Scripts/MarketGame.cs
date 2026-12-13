@@ -60,7 +60,7 @@ public class MarketGame : MonoBehaviour
     }
 
     // 遊戲用到的鍵：不能和 XR Device Simulator 的鍵（Tab、WASD、Q/E、G…）重疊
-    public static readonly KeyCode[] GameplayKeys = { KeyCode.Escape };
+    public static readonly KeyCode[] GameplayKeys = { KeyCode.M };   // Esc 被模擬器拿去當 Stop Manipulation，改用 M
 
     MarketUI ui;
 
@@ -74,7 +74,7 @@ public class MarketGame : MonoBehaviour
     void Start()
     {
         ui = FindObjectOfType<MarketUI>();
-        SetCursor(false);
+        SetPhase(Phase);   // 設定預算時就鎖住移動和點攤位
     }
 
     void Update()
@@ -82,13 +82,13 @@ public class MarketGame : MonoBehaviour
         if (Phase == MarketPhase.Walking)
         {
             Fullness = Mathf.Max(0f, Fullness - digestPerSecond * Time.deltaTime);
-            if (Input.GetKeyDown(KeyCode.Escape)) SetPhase(MarketPhase.Menu);
+            if (Input.GetKeyDown(KeyCode.M)) SetPhase(MarketPhase.Menu);
         }
-        else if (Phase == MarketPhase.Menu && Input.GetKeyDown(KeyCode.Escape))
+        else if (Phase == MarketPhase.Menu && Input.GetKeyDown(KeyCode.M))
         {
             SetPhase(MarketPhase.Walking);
         }
-        else if (Phase == MarketPhase.Shopping && !IsPreparing && Input.GetKeyDown(KeyCode.Escape))
+        else if (Phase == MarketPhase.Shopping && !IsPreparing && Input.GetKeyDown(KeyCode.M))
         {
             if (InfoItem != null) CloseIntro();
             else CloseStall();
@@ -110,11 +110,13 @@ public class MarketGame : MonoBehaviour
         ui.Toast($"帶著 NT${StartMoney} 出發逛夜市！", MarketUI.Gold);
     }
 
+    public static bool LocomotionFor(MarketPhase p) => p == MarketPhase.Walking;
+
     void SetPhase(MarketPhase p)
     {
         Phase = p;
         SetCursor(p == MarketPhase.Walking);
-        player.SetLocomotion(p == MarketPhase.Walking);
+        player.SetLocomotion(LocomotionFor(p));
     }
 
     // XR Device Simulator 自己處理滑鼠（按住右鍵轉頭），游標一律不鎖

@@ -103,6 +103,16 @@ public class XRPlayer : MonoBehaviour
     }
 
     // 開關移動：關掉時把頭固定在目前位置（模擬器的 WASD 會直接移動頭，不經過 Locomotion）
+    public bool Locked => locked;
+
+    // 鎖定時：水平拉回 lockHead，高度限制在可走範圍
+    public static Vector3 LockCorrection(Vector3 lockHead, Vector3 head)
+    {
+        var d = lockHead - head;
+        d.y = MarketLayout.HeightCorrection(head.y);
+        return d;
+    }
+
     public void SetLocomotion(bool on)
     {
         foreach (var p in providers) p.enabled = on;
@@ -143,11 +153,7 @@ public class XRPlayer : MonoBehaviour
     {
         Vector3 h = head.position;
         Vector3 fix;
-        if (locked)
-        {
-            fix = lockHead - h;
-            fix.y = 0f;
-        }
+        if (locked) fix = LockCorrection(lockHead, h);
         else fix = MarketLayout.OriginCorrection(h);
         if (fix != Vector3.zero) transform.position += fix;
 
