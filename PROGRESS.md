@@ -38,4 +38,10 @@
 - FPS 還沒在展示電腦實測（Mac 版能跑，數字待量）
 - 模擬器面板的按鍵名稱會跟著輸入法顯示（注音輸入法時顯示ㄊㄋ…），展示前切成英文輸入法
 - 路人和排隊客人都已拿掉（使用者要求）；熱門攤位是看不見的隊伍（2–4 人），點餐時顯示前面人數。恢復：`MarketBuilder.ShowCrowd = true`
-- 程式碼行數（Scripts＋Editor）：7964
+- 程式碼行數（Scripts＋Editor）：7985
+
+## 下次接續（2026-12-13 暫停）
+- 分支 `ryan-xr-realism`，尚未推上 GitHub、尚未合併 main
+- 待使用者：玩完整一輪 Mac 版回報問題；GitHub Desktop 發布 repo、加組員；決定展示電腦（Windows 要裝 Windows Build Support）；決定要不要 360 實景
+- 已知小問題（未修）：直直往下看時開攤位，面板可能出現在背後；README 沒列模擬器其他按鍵（V 會重置裝置）
+- 選單鍵是 M（Esc 被模擬器佔用）
