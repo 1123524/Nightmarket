@@ -6,7 +6,7 @@
 ## 現況數字
 - 攤位：80（改造前）
 - 程式碼：`Assets/Scripts` + `Assets/Editor` 共 6,827 行（改造前）
-- EditMode 測試：38（另有 `SmokePlay` 跑 Play mode 截圖＋例外檢查）
+- EditMode 測試：50（另有 `SmokePlay` 跑 Play mode 截圖＋例外檢查）
 
 ## 已完成
 - [x] Task 1 備份、git（LFS）、Unity Test Framework
@@ -37,5 +37,5 @@
 - Mixamo 免費人物種類少，多為歐美長相；只有 5 種人物輪流用
 - FPS 還沒在展示電腦實測（Mac 版能跑，數字待量）
 - 模擬器面板的按鍵名稱會跟著輸入法顯示（注音輸入法時顯示ㄊㄋ…），展示前切成英文輸入法
-- 排隊的是專門產生的客人（走來排隊、買完沿街走掉），隊伍維持 2–4 人
+- 路人和排隊客人都已拿掉（使用者要求）；熱門攤位是看不見的隊伍（2–4 人），點餐時顯示前面人數。恢復：`MarketBuilder.ShowCrowd = true`
 - 程式碼行數（Scripts＋Editor）：7964

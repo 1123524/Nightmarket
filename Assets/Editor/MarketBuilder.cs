@@ -77,10 +77,14 @@ public static partial class MarketBuilder
         game.unlitMaterial = UnlitMat();
         gameGo.AddComponent<MarketUI>().panelSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");   // Week 13 的圓角
 
-        var crowd = new GameObject("Crowd").AddComponent<MarketCrowd>();
-        crowd.characterModels = characterModels;
-        crowd.controller = controller;
-        crowd.count = CrowdCount;
+        // 使用者要求：不要路人、也不要排隊客人（人物重複性太高）。要恢復把 ShowCrowd 改成 true
+        if (ShowCrowd)
+        {
+            var crowd = new GameObject("Crowd").AddComponent<MarketCrowd>();
+            crowd.characterModels = characterModels;
+            crowd.controller = controller;
+            crowd.count = CrowdCount;
+        }
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         var scenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(ScenePath, true) };
@@ -385,7 +389,7 @@ public static partial class MarketBuilder
         s.gameObject.AddComponent<UnityEngine.XR.Interaction.Toolkit.XRSimpleInteractable>();   // 射線指到時線條變白，提示可以點
         stall.row = row;
         stall.index = index;
-        if (info.hot) s.gameObject.AddComponent<StallQueueSpot>();   // 熱門攤位：前面排隊
+        if (info.hot) s.gameObject.AddComponent<StallQueueSpot>().invisibleLine = !ShowCrowd;   // 熱門攤位：前面排隊
         // 看不見的感應區：玩家看向攤位任何地方都能互動
         var zone = s.gameObject.AddComponent<BoxCollider>();
         zone.isTrigger = true;
@@ -701,6 +705,7 @@ public static partial class MarketBuilder
 
     // 逛街路人數量。使用者要求拿掉（人物種類少、重複性高）；要恢復改回 24
     public const int CrowdCount = 0;
+    public const bool ShowCrowd = false;   // false：不產生路人和排隊客人，熱門攤位改用看不見的隊伍
 
     const string GuideCharacter = "Ch06";   // 想換人改這裡（Ch02 / Ch06 / Ch08 / Ch38 / Peasant）
 
