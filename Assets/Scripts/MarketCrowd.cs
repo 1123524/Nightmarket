@@ -5,8 +5,8 @@ public class MarketCrowd : MonoBehaviour
 {
     public GameObject[] characterModels;
     public RuntimeAnimatorController controller;
-    public float characterScale = 0.62f;
-    public int count = 40;
+    public float characterScale = 1f;
+    public int count = 24;
 
     Vector3[][] routes;
 

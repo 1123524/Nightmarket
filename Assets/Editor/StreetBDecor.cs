@@ -688,7 +688,7 @@ public static partial class MarketBuilder
             P(PrimitiveType.Cube, s, new Vector3(0.6f, 1.35f + r * 0.45f, -1.25f), new Vector3(2.2f, 0.03f, 0.3f), "Wood");
             for (int c = 0; c < 7; c++)
             {
-                var fig = Character(s, new Vector3(-0.3f + c * 0.3f, 1.37f + r * 0.45f, -1.25f), 0f);
+                var fig = Toy(s, new Vector3(-0.3f + c * 0.3f, 1.37f + r * 0.45f, -1.25f), 0f);
                 fig.transform.localScale = Vector3.one * 0.12f;
             }
         }

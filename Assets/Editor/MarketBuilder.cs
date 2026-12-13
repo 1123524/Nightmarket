@@ -11,9 +11,11 @@ public static partial class MarketBuilder
     const string MatDir = "Assets/Materials";
     const string SceneDir = "Assets/Scenes";
     const string FoodDir = "Assets/ThirdParty/KenneyFood";
-    const string CharDir = "Assets/ThirdParty/KenneyCharacters";
+    const string ToyDir = "Assets/ThirdParty/KenneyCharacters";      // 公仔攤的小公仔還是用方塊人
+    const string CharDir = MixamoImport.CharDir;                        // 真人（Mixamo）
     const string FontPath = "Assets/ThirdParty/Fonts/NotoSansTC-Bold.ttf";
-    const string ControllerPath = "Assets/Animations/Character.controller";
+    const string ToyControllerPath = "Assets/Animations/Character.controller";
+    const string ControllerPath = MixamoAnimatorBuilder.ControllerPath;
     public const string ScenePath = SceneDir + "/NightMarketWalk.unity";
 
     static float AX => MarketLayout.StreetAX;
@@ -21,12 +23,15 @@ public static partial class MarketBuilder
     static float LastStallZ => MarketLayout.LastStallZ;
     static float PlazaStartZ => MarketLayout.PlazaStartZ;
     static float PlazaEndZ => MarketLayout.PlazaEndZ;
-    static readonly string[] Characters = { "a", "b", "c", "e", "f", "i", "j", "k", "m", "n", "p", "q", "r" };
+    static readonly string[] ToyNames = { "a", "b", "c", "e", "f", "i", "j", "k", "m", "n", "p", "q", "r" };
+    static readonly string[] Characters = { "Ch02", "Ch06", "Ch08", "Ch38", "Peasant" };
 
     static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
     static Font font;
     static RuntimeAnimatorController controller;
     static GameObject[] characterModels;
+    static GameObject[] toyModels;
+    static RuntimeAnimatorController toyController;
     static System.Random rng;
 
     [MenuItem("Night Market/Rebuild Market Scene")]
@@ -34,8 +39,11 @@ public static partial class MarketBuilder
     {
         if (!AssetDatabase.IsValidFolder(SceneDir)) AssetDatabase.CreateFolder("Assets", "Scenes");
         font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
+        MixamoAnimatorBuilder.Build();
         controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(ControllerPath);
-        characterModels = Characters.Select(c => AssetDatabase.LoadAssetAtPath<GameObject>($"{CharDir}/character-{c}.fbx")).ToArray();
+        characterModels = Characters.Select(c => AssetDatabase.LoadAssetAtPath<GameObject>($"{CharDir}/Char_{c}.fbx")).ToArray();
+        toyController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(ToyControllerPath);
+        toyModels = ToyNames.Select(c => AssetDatabase.LoadAssetAtPath<GameObject>($"{ToyDir}/character-{c}.fbx")).ToArray();
         rng = new System.Random(42);
         CreateMaterials();
 
@@ -68,7 +76,7 @@ public static partial class MarketBuilder
         var crowd = new GameObject("Crowd").AddComponent<MarketCrowd>();
         crowd.characterModels = characterModels;
         crowd.controller = controller;
-        crowd.count = 44;
+        crowd.count = 24;
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         var scenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(ScenePath, true) };
@@ -256,18 +264,27 @@ public static partial class MarketBuilder
         return l;
     }
 
-    static GameObject Character(Transform parent, Vector3 localPos, float yRot)
+    static GameObject Character(Transform parent, Vector3 localPos, float yRot) =>
+        Spawn(characterModels, controller, 1f, parent, localPos, yRot);
+
+    // 公仔攤架上的小公仔（方塊人，呼叫端再縮小）
+    static GameObject Toy(Transform parent, Vector3 localPos, float yRot) =>
+        Spawn(toyModels, toyController, 0.62f, parent, localPos, yRot);
+
+    static GameObject Spawn(GameObject[] models, RuntimeAnimatorController ctrl, float scale, Transform parent, Vector3 localPos, float yRot)
     {
-        var model = characterModels[rng.Next(characterModels.Length)];
+        var model = models[rng.Next(models.Length)];
         var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;
         go.transform.localRotation = Quaternion.Euler(0, yRot, 0);
-        go.transform.localScale = Vector3.one * 0.62f;
+        go.transform.localScale = Vector3.one * scale;
         var anim = go.GetComponent<Animator>();
         if (anim == null) anim = go.AddComponent<Animator>();
-        anim.runtimeAnimatorController = controller;
+        anim.runtimeAnimatorController = ctrl;
         anim.applyRootMotion = false;
+        // 編輯器裡先擺成待機姿勢（不然場景和截圖都是 T-pose）
+        if (ctrl == controller) MixamoAnimatorBuilder.Clip("Idle").SampleAnimation(go, 0f);
         return go;
     }
 
