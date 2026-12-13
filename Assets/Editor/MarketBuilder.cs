@@ -80,7 +80,7 @@ public static partial class MarketBuilder
         var crowd = new GameObject("Crowd").AddComponent<MarketCrowd>();
         crowd.characterModels = characterModels;
         crowd.controller = controller;
-        crowd.count = 24;
+        crowd.count = CrowdCount;
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         var scenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(ScenePath, true) };
@@ -696,6 +696,9 @@ public static partial class MarketBuilder
     }
 
     // ---------- 入口導覽員（Week 13：UI & Dialogue System with NPC）----------
+
+    // 逛街路人數量。使用者要求拿掉（人物種類少、重複性高）；要恢復改回 24
+    public const int CrowdCount = 0;
 
     const string GuideCharacter = "Ch06";   // 想換人改這裡（Ch02 / Ch06 / Ch08 / Ch38 / Peasant）
 

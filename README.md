@@ -32,14 +32,13 @@ Unity 2022.3 XR 逛夜市遊戲（XR Interaction Toolkit；PC 展示用 XR Devic
           └──────── 入口廣場（導覽看板、大牌樓）────────┘
 ```
 - 玩家從**入口大牌樓**進來，入口廣場和盡頭廣場都把兩條街連起來；建議走美食街到盡頭，再轉進老街逛回來（左進右出）
-- 人潮會從入口、出口、廣場出入口三個地方湧入，在兩條街之間走動
+- 街上沒有逛街路人（Mixamo 人物種類少、重複性太高）；熱門攤位前有排隊的客人
 - 美食街和老街各 20 攤，總共 40 攤
 
 ## 真實性依據（以饒河街觀光夜市為藍本）
 | 遊戲中的設計 | 饒河夜市的實際情況 | 來源 |
 |---|---|---|
 | 中間一排攤位背對背，兩側各一條走道（`MarketLayout` 三排兩街） | 饒河街中央有一排攤位，兩側形成兩條走道 | [Taiwan Obsessed](https://www.taiwanobsessed.com/raohe-night-market-taipei/) |
-| 一條街進、一條街出，人潮大致單向（`MarketCrowd` 路線） | 一條走道走進去、另一條走出來 | [Taiwan Obsessed](https://www.taiwanobsessed.com/raohe-night-market-taipei/) |
 | 入口旁的廟口 | 夜市入口旁是松山慈祐宮，夜市是在廟旁發展起來的 | [Taipei Travel](https://www.travel.taipei/en/attraction/details/490)、[Odyssey Traveller](https://www.odysseytraveller.com/articles/raohe-night-market/) |
 | 胡椒餅是熱門攤位、要排隊 | 入口處慈祐宮旁的福州世祖胡椒餅每天大排長龍 | [想吃美食](https://wanteatfood.com/34895)、[海綿飽飽](https://hamibobo.tw/fuzhou-shizu-pepper-cake/) |
 

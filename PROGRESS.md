@@ -20,7 +20,7 @@
 - [x] Task 6 場景內 UI（World Space＋射線點擊、Week 13 樣式、包包移到 Esc 選單、背景音樂關閉）
 - [x] Task 5 XRPlayer 取代 PlayerWalker（XR Interaction Setup、射線＋左鍵逛攤、頭部限制在街道內）
 - [x] Task 4 XR 套件：XRI 2.6.4、OpenXR 1.14.3、XR Device Simulator（Build 也會出現）、Input = Both
-- [x] Task 3 Mixamo 真人（5 角色、8 動作、`Mixamo.controller`；路人 24 人；公仔攤小公仔仍是方塊人）
+- [x] Task 3 Mixamo 真人（5 角色、8 動作、`Mixamo.controller`；逛街路人已拿掉（使用者要求，重複性高）；公仔攤小公仔仍是方塊人）
 
 ## 未完成
 - [ ] 推上 GitHub、開 PR 合併到 main（要你用 GitHub Desktop 發布 repo）
@@ -37,5 +37,5 @@
 - Mixamo 免費人物種類少，多為歐美長相；只有 5 種人物輪流用
 - FPS 還沒在展示電腦實測（Mac 版能跑，數字待量）
 - 模擬器面板的按鍵名稱會跟著輸入法顯示（注音輸入法時顯示ㄊㄋ…），展示前切成英文輸入法
-- 排隊人數靠「不滿 3 人就找附近路人補」維持，不是純隨機
+- 排隊的是專門產生的客人（走來排隊、買完沿街走掉），隊伍維持 2–4 人
 - 程式碼行數（Scripts＋Editor）：7964
