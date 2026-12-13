@@ -81,7 +81,7 @@ public class RingTossGame : MiniGame
         else aimZ = ping * halfZ;
         marker.localPosition = new Vector3(aimX, 0.01f, stage == 0 ? 0f : aimZ);
 
-        HandleMouse();
+        HandlePointer();
     }
 
     protected override void OnClick(Ray ray)

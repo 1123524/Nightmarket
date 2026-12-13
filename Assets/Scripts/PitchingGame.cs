@@ -56,7 +56,7 @@ public class PitchingGame : MiniGame
         if (stage == 0) aimX = ping * half;
         else aimY = ping * half;
         marker.localPosition = new Vector3(aimX, stage == 0 ? 0f : aimY, 0.08f);
-        HandleMouse();
+        HandlePointer();
     }
 
     protected override void OnClick(Ray ray)

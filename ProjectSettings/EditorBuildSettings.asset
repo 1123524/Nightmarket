@@ -8,4 +8,6 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/NightMarketWalk.unity
     guid: 7e67a93313bae46f1abd096203663eec
-  m_configObjects: {}
+  m_configObjects:
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: abf13359c764d4ebb9f3ced9fe90805f, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: a1a34b761b86745d7a99c394ee0f4a4e, type: 2}

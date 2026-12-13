@@ -20,7 +20,8 @@ public class MarketGame : MonoBehaviour
     public static MarketGame Instance { get; private set; }
 
     public Font font;
-    public PlayerWalker player;
+    public XRPlayer player;
+    public Material unlitMaterial;   // 不受光的材質（泡泡、特效）；由 MarketBuilder 指定，打包時才不會被剝掉
     public float digestPerSecond = 0.25f;
 
     public MarketPhase Phase { get; private set; } = MarketPhase.Setup;
@@ -36,6 +37,9 @@ public class MarketGame : MonoBehaviour
     public ShopItem Preparing { get; private set; }
     public float PrepProgress { get; private set; }
     public bool IsPreparing => Preparing != null;
+    public float PrepTotal { get; private set; }      // 排隊＋現做的總秒數
+    public float QueueWait { get; private set; }      // 其中排隊的秒數（點餐當下前面有幾人 × 2.5 秒）
+    public int QueueAhead => Mathf.CeilToInt(Mathf.Max(0f, QueueWait - PrepProgress * PrepTotal) / StallQueue.SecondsPerCustomer);   // 前面還有幾位
 
     // 買完後顯示的簡介卡（它長怎樣、怎麼做）
     public ShopItem InfoItem { get; private set; }
@@ -55,21 +59,22 @@ public class MarketGame : MonoBehaviour
         Intro = null;
     }
 
+    // 遊戲用到的鍵：不能和 XR Device Simulator 的鍵（Tab、WASD、Q/E、G…）重疊
+    public static readonly KeyCode[] GameplayKeys = { KeyCode.M };   // Esc 被模擬器拿去當 Stop Manipulation，改用 M
+
     MarketUI ui;
-    Camera cam;
 
     void Awake()
     {
         Instance = this;
         Time.timeScale = 1f;
         QualitySettings.pixelLightCount = 8;
-        cam = player.GetComponentInChildren<Camera>();
     }
 
     void Start()
     {
         ui = FindObjectOfType<MarketUI>();
-        SetCursor(false);
+        SetPhase(Phase);   // 設定預算時就鎖住移動和點攤位
     }
 
     void Update()
@@ -77,20 +82,16 @@ public class MarketGame : MonoBehaviour
         if (Phase == MarketPhase.Walking)
         {
             Fullness = Mathf.Max(0f, Fullness - digestPerSecond * Time.deltaTime);
-            if (Input.GetKeyDown(KeyCode.Escape)) SetPhase(MarketPhase.Menu);
+            if (Input.GetKeyDown(KeyCode.M)) SetPhase(MarketPhase.Menu);
         }
-        else if (Phase == MarketPhase.Menu && Input.GetKeyDown(KeyCode.Escape))
+        else if (Phase == MarketPhase.Menu && Input.GetKeyDown(KeyCode.M))
         {
             SetPhase(MarketPhase.Walking);
         }
-        else if (Phase == MarketPhase.Shopping && !IsPreparing && Input.GetKeyDown(KeyCode.Escape))
+        else if (Phase == MarketPhase.Shopping && !IsPreparing && Input.GetKeyDown(KeyCode.M))
         {
             if (InfoItem != null) CloseIntro();
             else CloseStall();
-        }
-        else if (Phase == MarketPhase.Ended && Input.GetKeyDown(KeyCode.R))
-        {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
     }
 
@@ -109,17 +110,20 @@ public class MarketGame : MonoBehaviour
         ui.Toast($"帶著 NT${StartMoney} 出發逛夜市！", MarketUI.Gold);
     }
 
+    public static bool LocomotionFor(MarketPhase p) => p == MarketPhase.Walking;
+
     void SetPhase(MarketPhase p)
     {
         Phase = p;
         SetCursor(p == MarketPhase.Walking);
-        player.enabled = p == MarketPhase.Walking;
+        player.SetLocomotion(LocomotionFor(p));
     }
 
+    // XR Device Simulator 自己處理滑鼠（按住右鍵轉頭），游標一律不鎖
     static void SetCursor(bool locked)
     {
-        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
-        Cursor.visible = !locked;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 
     public void ResumeWalking() => SetPhase(MarketPhase.Walking);
@@ -197,11 +201,14 @@ public class MarketGame : MonoBehaviour
     {
         Preparing = item;
         PrepProgress = 0f;
+        var spot = CurrentStall ? CurrentStall.GetComponent<StallQueueSpot>() : null;
+        QueueWait = spot ? spot.Queue.ExtraWait : 0f;   // 熱門攤位：前面的人做完才輪到你
+        PrepTotal = item.prepTime + QueueWait;
         ui.Toast(item.IsLottery ? $"付了 NT${item.price}，刮刮看會不會中獎！" : $"付了 NT${item.price}，老闆開始做 {item.name}！", MarketUI.Gold);
         AudioManager.StartLoop(item.PrepSound, item.PrepSound == "chop" ? 0.8f : item.PrepSound == "scratch" ? 0.35f : 0.6f);
-        for (float t = 0f; t < item.prepTime; t += Time.deltaTime)
+        for (float t = 0f; t < PrepTotal; t += Time.deltaTime)
         {
-            PrepProgress = t / item.prepTime;
+            PrepProgress = t / PrepTotal;
             yield return null;
         }
         PrepProgress = 1f;
@@ -340,7 +347,8 @@ public class MarketGame : MonoBehaviour
         CurrentGame = game;
         Phase = MarketPhase.MiniGame;
         SetCursor(false);
-        StartCoroutine(MoveCamera(game.viewPoint.position, game.viewPoint.rotation, () => game.Begin()));
+        player.TeleportHeadTo(game.viewPoint.position, game.viewPoint.rotation);
+        game.Begin();
     }
 
     public void EndMiniGame(MiniGame game, string prize, string result)
@@ -355,25 +363,8 @@ public class MarketGame : MonoBehaviour
     public void LeaveMiniGame()
     {
         CurrentGame = null;
-        StartCoroutine(MoveCamera(player.HeadPosition, player.HeadRotation, () =>
-        {
-            player.ResetCamera();
-            CloseStall();
-        }));
-    }
-
-    IEnumerator MoveCamera(Vector3 pos, Quaternion rot, System.Action done)
-    {
-        Vector3 p0 = cam.transform.position;
-        Quaternion r0 = cam.transform.rotation;
-        for (float t = 0f; t < 1f; t += Time.deltaTime / 0.5f)
-        {
-            float k = Mathf.SmoothStep(0f, 1f, t);
-            cam.transform.SetPositionAndRotation(Vector3.Lerp(p0, pos, k), Quaternion.Slerp(r0, rot, k));
-            yield return null;
-        }
-        cam.transform.SetPositionAndRotation(pos, rot);
-        done?.Invoke();
+        player.ResetCamera();
+        CloseStall();
     }
 
     // ---------- 結算 ----------

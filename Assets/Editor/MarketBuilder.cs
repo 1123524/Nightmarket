@@ -11,9 +11,11 @@ public static partial class MarketBuilder
     const string MatDir = "Assets/Materials";
     const string SceneDir = "Assets/Scenes";
     const string FoodDir = "Assets/ThirdParty/KenneyFood";
-    const string CharDir = "Assets/ThirdParty/KenneyCharacters";
+    const string ToyDir = "Assets/ThirdParty/KenneyCharacters";      // 公仔攤的小公仔還是用方塊人
+    const string CharDir = MixamoImport.CharDir;                        // 真人（Mixamo）
     const string FontPath = "Assets/ThirdParty/Fonts/NotoSansTC-Bold.ttf";
-    const string ControllerPath = "Assets/Animations/Character.controller";
+    const string ToyControllerPath = "Assets/Animations/Character.controller";
+    const string ControllerPath = MixamoAnimatorBuilder.ControllerPath;
     public const string ScenePath = SceneDir + "/NightMarketWalk.unity";
 
     static float AX => MarketLayout.StreetAX;
@@ -21,12 +23,15 @@ public static partial class MarketBuilder
     static float LastStallZ => MarketLayout.LastStallZ;
     static float PlazaStartZ => MarketLayout.PlazaStartZ;
     static float PlazaEndZ => MarketLayout.PlazaEndZ;
-    static readonly string[] Characters = { "a", "b", "c", "e", "f", "i", "j", "k", "m", "n", "p", "q", "r" };
+    static readonly string[] ToyNames = { "a", "b", "c", "e", "f", "i", "j", "k", "m", "n", "p", "q", "r" };
+    static readonly string[] Characters = { "Ch02", "Ch06", "Ch08", "Ch38", "Peasant" };
 
     static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
     static Font font;
     static RuntimeAnimatorController controller;
     static GameObject[] characterModels;
+    static GameObject[] toyModels;
+    static RuntimeAnimatorController toyController;
     static System.Random rng;
 
     [MenuItem("Night Market/Rebuild Market Scene")]
@@ -34,8 +39,13 @@ public static partial class MarketBuilder
     {
         if (!AssetDatabase.IsValidFolder(SceneDir)) AssetDatabase.CreateFolder("Assets", "Scenes");
         font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
+        MixamoAnimatorBuilder.Build();
+        MixamoAnimatorBuilder.BuildGuide();
+        TmpSetup.Run();
         controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(ControllerPath);
-        characterModels = Characters.Select(c => AssetDatabase.LoadAssetAtPath<GameObject>($"{CharDir}/character-{c}.fbx")).ToArray();
+        characterModels = Characters.Select(c => AssetDatabase.LoadAssetAtPath<GameObject>($"{CharDir}/Char_{c}.fbx")).ToArray();
+        toyController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(ToyControllerPath);
+        toyModels = ToyNames.Select(c => AssetDatabase.LoadAssetAtPath<GameObject>($"{ToyDir}/character-{c}.fbx")).ToArray();
         rng = new System.Random(42);
         CreateMaterials();
 
@@ -48,27 +58,33 @@ public static partial class MarketBuilder
         for (int row = 0; row < MarketData.Rows.Length; row++)
             for (int i = 0; i < MarketData.Rows[row].Length; i++)
                 BuildStall(row, i);
-        BuildGate(new Vector3(0, 0, MarketLayout.EntranceZ), "星光夜市", "Starlight Night Market・出入口 Entrance", 9.5f);
+        BuildGate(new Vector3(0, 0, MarketLayout.EntranceZ), "饒河街觀光夜市", "Raohe St. Night Market（參考設計）", 9.5f);   // 以饒河夜市為藍本
         BuildGate(new Vector3(AX, 0, MarketLayout.GateZ), "美食街", "Food Street");
         BuildGate(new Vector3(BX, 0, MarketLayout.GateZ), "老街", "Old Street");
         BuildEntrancePlaza();
         BuildGate(new Vector3(0, 0, PlazaEndZ), "星光夜市", "廣場出入口 Plaza Gate", 5f);
         BuildPlaza();
         BuildStreetSigns();
-        BuildBuildings();
+        BuildEnvironment();
         BuildStringLights();
 
         var player = BuildPlayer();
+        BuildGuide(player);
         var gameGo = new GameObject("MarketGame");
         var game = gameGo.AddComponent<MarketGame>();
         game.font = font;
         game.player = player;
-        gameGo.AddComponent<MarketUI>();
+        game.unlitMaterial = UnlitMat();
+        gameGo.AddComponent<MarketUI>().panelSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");   // Week 13 的圓角
 
-        var crowd = new GameObject("Crowd").AddComponent<MarketCrowd>();
-        crowd.characterModels = characterModels;
-        crowd.controller = controller;
-        crowd.count = 44;
+        // 使用者要求：不要路人、也不要排隊客人（人物重複性太高）。要恢復把 ShowCrowd 改成 true
+        if (ShowCrowd)
+        {
+            var crowd = new GameObject("Crowd").AddComponent<MarketCrowd>();
+            crowd.characterModels = characterModels;
+            crowd.controller = controller;
+            crowd.count = CrowdCount;
+        }
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         var scenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(ScenePath, true) };
@@ -256,18 +272,46 @@ public static partial class MarketBuilder
         return l;
     }
 
-    static GameObject Character(Transform parent, Vector3 localPos, float yRot)
+    static GameObject Character(Transform parent, Vector3 localPos, float yRot) =>
+        Spawn(characterModels, controller, 1f, parent, localPos, yRot);
+
+    static Material UnlitMat()
     {
-        var model = characterModels[rng.Next(characterModels.Length)];
+        string path = $"{MatDir}/Unlit.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null) { m = new Material(Shader.Find("Sprites/Default")); AssetDatabase.CreateAsset(m, path); }
+        m.color = Color.white;
+        return m;
+    }
+
+    // 攤位老闆：會對走近的玩家叫賣（字幕泡泡＋揮手）
+    static GameObject Vendor(Transform parent, StallInfo info, Vector3 localPos, float yRot)
+    {
+        var v = Character(parent, localPos, yRot);
+        var b = v.AddComponent<Barker>();
+        b.lines = BarkerLines.For(info);
+        b.font = font;
+        return v;
+    }
+
+    // 公仔攤架上的小公仔（方塊人，呼叫端再縮小）
+    static GameObject Toy(Transform parent, Vector3 localPos, float yRot) =>
+        Spawn(toyModels, toyController, 0.62f, parent, localPos, yRot);
+
+    static GameObject Spawn(GameObject[] models, RuntimeAnimatorController ctrl, float scale, Transform parent, Vector3 localPos, float yRot)
+    {
+        var model = models[rng.Next(models.Length)];
         var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;
         go.transform.localRotation = Quaternion.Euler(0, yRot, 0);
-        go.transform.localScale = Vector3.one * 0.62f;
+        go.transform.localScale = Vector3.one * scale;
         var anim = go.GetComponent<Animator>();
         if (anim == null) anim = go.AddComponent<Animator>();
-        anim.runtimeAnimatorController = controller;
+        anim.runtimeAnimatorController = ctrl;
         anim.applyRootMotion = false;
+        // 編輯器裡先擺成待機姿勢（不然場景和截圖都是 T-pose）
+        if (ctrl == controller) MixamoAnimatorBuilder.Clip("Idle").SampleAnimation(go, 0f);
         return go;
     }
 
@@ -342,8 +386,10 @@ public static partial class MarketBuilder
         var s = Group("Stall_" + info.name).transform;
         s.SetPositionAndRotation(pos, rot);
         var stall = s.gameObject.AddComponent<Stall>();
+        s.gameObject.AddComponent<UnityEngine.XR.Interaction.Toolkit.XRSimpleInteractable>();   // 射線指到時線條變白，提示可以點
         stall.row = row;
         stall.index = index;
+        if (info.hot) s.gameObject.AddComponent<StallQueueSpot>().invisibleLine = !ShowCrowd;   // 熱門攤位：前面排隊
         // 看不見的感應區：玩家看向攤位任何地方都能互動
         var zone = s.gameObject.AddComponent<BoxCollider>();
         zone.isTrigger = true;
@@ -397,7 +443,7 @@ public static partial class MarketBuilder
     {
         Counter(s);
         BuildFoodDecor(s, info);
-        Character(s, new Vector3(-0.6f, 0f, -0.35f), 0f);   // 老闆站在設備後面
+        Vendor(s, info, new Vector3(-0.6f, 0f, -0.35f), 0f);   // 老闆站在設備後面
 
         // 背牆上的中英文菜單和料理方式
         string method = MarketData.CookingMethod(info.name);
@@ -409,7 +455,7 @@ public static partial class MarketBuilder
 
     static void BuildGoodsStall(Transform s, StallInfo info)
     {
-        Character(s, new Vector3(-0.8f, 0f, -0.4f), 0f);
+        Vendor(s, info, new Vector3(-0.8f, 0f, -0.4f), 0f);
         BuildGoodsDecor(s, info);
     }
 
@@ -417,7 +463,7 @@ public static partial class MarketBuilder
 
     static void BuildGameStall(Transform s, StallInfo info, Stall stall, Quaternion rot)
     {
-        Character(s, new Vector3(-2.1f, 0f, -0.9f), 30f);
+        Vendor(s, info, new Vector3(-2.1f, 0f, -0.9f), 30f);
         Transform view = Group("ViewPoint", s).transform;
         MiniGame mg;
 
@@ -557,9 +603,23 @@ public static partial class MarketBuilder
 
     // ---------- 背景 ----------
 
-    static void BuildBuildings()
+    // ---------- 周邊環境（遠景）----------
+    // 和攤位、走道、人物、遊戲邏輯完全分開，之後可整塊換成 360 實景：
+    // 把全景照片做成 Skybox/Panoramic 材質存成 Sky360Path，重建場景就會改用實景天空、不再產生方塊大樓。
+    public const string Sky360Path = "Assets/Environment/Sky360.mat";
+    static Material Sky360 => AssetDatabase.LoadAssetAtPath<Material>(Sky360Path);
+
+    static void BuildEnvironment()
     {
-        var root = Group("Buildings").transform;
+        var env = Group("Environment").transform;
+        var sky = Sky360;
+        if (sky != null) RenderSettings.skybox = sky;
+        else BuildBuildings(env);
+    }
+
+    static void BuildBuildings(Transform parent)
+    {
+        var root = Group("Buildings", parent).transform;
         string[] neon = { "旅社", "藥局", "KTV", "小吃", "按摩", "電玩", "書局", "茶行", "當舖", "銀樓" };
         string[] neonMats = { "BulbPink", "BulbCyan", "BulbGreen", "Bulb" };
         Color[] neonColors = { new Color(1f, 0.4f, 0.7f), new Color(0.4f, 0.9f, 1f), new Color(0.5f, 1f, 0.5f), new Color(1f, 0.85f, 0.5f) };
@@ -619,30 +679,132 @@ public static partial class MarketBuilder
 
     // ---------- 玩家 ----------
 
-    static PlayerWalker BuildPlayer()
-    {
-        var player = new GameObject("Player");
-        player.transform.position = new Vector3(AX * 0.5f, 0.9f, MarketLayout.EntranceZ + 2f);   // 從入口大牌樓進來
-        player.transform.rotation = Quaternion.Euler(0, 15f, 0);
-        var cc = player.AddComponent<CharacterController>();
-        cc.height = 1.7f;
-        cc.radius = 0.3f;
+    const string XRSetupPath = "Assets/Samples/XR Interaction Toolkit/2.6.4/Starter Assets/Prefabs/XR Interaction Setup.prefab";
 
-        var camGo = new GameObject("Main Camera");
-        camGo.tag = "MainCamera";
-        camGo.transform.SetParent(player.transform, false);
-        camGo.transform.localPosition = new Vector3(0, 0.72f, 0);
-        var cam = camGo.AddComponent<Camera>();
+    // XR 玩家：老師 Week 13 用的 XR Interaction Setup（XR Origin＋Interaction Manager＋XR EventSystem）
+    static XRPlayer BuildPlayer()
+    {
+        var setup = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(XRSetupPath));
+        setup.transform.SetPositionAndRotation(new Vector3(AX * 0.5f, 0f, MarketLayout.EntranceZ + 2f), Quaternion.Euler(0, 15f, 0));   // 從入口大牌樓進來
+        var origin = setup.GetComponentInChildren<Unity.XR.CoreUtils.XROrigin>();
+        origin.CameraYOffset = 1.6f;   // 眼睛高度
+        // 拿掉移動／轉頭時四周變黑的舒適暈影（使用者要求，PC 展示不需要）
+        foreach (var v in origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.TunnelingVignetteController>(true)) v.gameObject.SetActive(false);
+
+        var cam = origin.Camera;
         cam.fieldOfView = 65f;
         cam.nearClipPlane = 0.05f;
         cam.farClipPlane = 200f;
-        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.clearFlags = Sky360 != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;   // 有 360 實景就顯示天空盒
         cam.backgroundColor = new Color(0.03f, 0.03f, 0.08f);
-        camGo.AddComponent<AudioListener>();
 
-        var walker = player.AddComponent<PlayerWalker>();
-        walker.cameraPivot = camGo.transform;
-        return walker;
+        return origin.gameObject.AddComponent<XRPlayer>();
+    }
+
+    // ---------- 入口導覽員（Week 13：UI & Dialogue System with NPC）----------
+
+    // 逛街路人數量。使用者要求拿掉（人物種類少、重複性高）；要恢復改回 24
+    public const int CrowdCount = 0;
+    public const bool ShowCrowd = false;   // false：不產生路人和排隊客人，熱門攤位改用看不見的隊伍
+
+    const string GuideCharacter = "Ch06";   // 想換人改這裡（Ch02 / Ch06 / Ch08 / Ch38 / Peasant）
+
+    static void BuildGuide(XRPlayer player)
+    {
+        var sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+        var tmpFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(TmpSetup.FontAssetPath);
+        var cam = player.GetComponent<Unity.XR.CoreUtils.XROrigin>().Camera;
+
+        // NPC：玩家出生點右前方，面向玩家（講義 3.5）
+        Vector3 spawn = new Vector3(AX * 0.5f, 0f, MarketLayout.EntranceZ + 2f);
+        Vector3 npcPos = new Vector3(-1.2f, 0f, MarketLayout.EntranceZ + 4.5f);
+        Vector3 toPlayer = spawn - npcPos; toPlayer.y = 0f; toPlayer.Normalize();
+        var npcModel = AssetDatabase.LoadAssetAtPath<GameObject>($"{CharDir}/Char_{GuideCharacter}.fbx");
+        var npc = (GameObject)PrefabUtility.InstantiatePrefab(npcModel);
+        npc.name = "NPC";
+        npc.transform.SetPositionAndRotation(npcPos, Quaternion.LookRotation(toPlayer));
+        var anim = npc.GetComponent<Animator>() ?? npc.AddComponent<Animator>();
+        anim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(MixamoAnimatorBuilder.GuideControllerPath);
+        anim.applyRootMotion = false;
+        MixamoAnimatorBuilder.Clip("Idle").SampleAnimation(npc, 0f);
+
+        // DialogueCanvas：XR UI Canvas（World Space），放在 NPC 旁邊、眼睛高度，正面朝玩家（講義 2.2）
+        Vector3 right = Vector3.Cross(Vector3.up, -toPlayer);   // 從玩家看過去的右手邊
+        var canvasGo = new GameObject("DialogueCanvas", typeof(RectTransform));
+        var canvas = canvasGo.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.worldCamera = cam;
+        canvasGo.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 2f;
+        canvasGo.AddComponent<UnityEngine.XR.Interaction.Toolkit.UI.TrackedDeviceGraphicRaycaster>();
+        var crt = (RectTransform)canvasGo.transform;
+        crt.sizeDelta = new Vector2(1400, 560);
+        crt.localScale = Vector3.one * 0.001f;
+        crt.SetPositionAndRotation(npcPos + toPlayer * 0.4f + right * 1.15f + Vector3.up * 1.45f, Quaternion.LookRotation(-toPlayer));
+
+        // DialoguePanel（講義 2.2–2.4）
+        var panel = UiImage("DialoguePanel", crt, new Vector2(0, -60), new Vector2(1400, 420));
+        UIStyle.Panel(panel, sprite);
+        var tag = UiImage("SpeakerTag", panel.rectTransform, new Vector2(-480, 150), new Vector2(360, 80));
+        tag.sprite = sprite; tag.type = UnityEngine.UI.Image.Type.Sliced; tag.color = UIStyle.SkyBlue;
+        var speaker = UiText("SpeakerText", tag.rectTransform, Vector2.zero, new Vector2(340, 70), 36, tmpFont, Color.black, TMPro.TextAlignmentOptions.Center, true);
+        var body = UiText("DialogueText", panel.rectTransform, new Vector2(0, 10), new Vector2(1280, 180), 40, tmpFont, Color.white, TMPro.TextAlignmentOptions.TopLeft, false);
+        var next = UiButton("NextButton", panel.rectTransform, new Vector2(530, -140), new Vector2(260, 80), "Next", 36, tmpFont, sprite);
+
+        // TalkButton 在 DialogueCanvas 底下、panel 上方（講義 2.4.2）
+        var talk = UiButton("TalkButton", crt, new Vector2(0, 220), new Vector2(420, 60), "跟導覽員聊聊", 40, tmpFont, sprite);
+
+        var dm = canvasGo.AddComponent<DialogueManager>();
+        dm.lines = GuideLines.All;
+        dm.typingSpeed = 0.03f;
+        dm.dialoguePanel = panel.gameObject;
+        dm.speakerText = speaker;
+        dm.dialogueText = body;
+        dm.nextButtonText = next.GetComponentInChildren<TMPro.TMP_Text>();
+        dm.talkButton = talk.gameObject;
+        dm.player = cam.transform;
+        dm.npc = npc.transform;
+        dm.npcAnimator = anim;
+        dm.interactionDistance = 3f;   // 講義 3.11；程式預設 2 太近（頭高 1.6 m 和腳底算距離）
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(next.onClick, dm.Next);
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(talk.onClick, dm.StartDialogue);
+    }
+
+    static UnityEngine.UI.Image UiImage(string name, RectTransform parent, Vector2 pos, Vector2 size)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        return go.AddComponent<UnityEngine.UI.Image>();
+    }
+
+    static TMPro.TextMeshProUGUI UiText(string name, RectTransform parent, Vector2 pos, Vector2 size, float fontSize, TMPro.TMP_FontAsset font, Color color, TMPro.TextAlignmentOptions align, bool bold)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        var t = go.AddComponent<TMPro.TextMeshProUGUI>();
+        t.font = font;
+        t.fontSize = fontSize;
+        t.color = color;
+        t.alignment = align;
+        t.fontStyle = bold ? TMPro.FontStyles.Bold : TMPro.FontStyles.Normal;
+        t.raycastTarget = false;
+        return t;
+    }
+
+    static UnityEngine.UI.Button UiButton(string name, RectTransform parent, Vector2 pos, Vector2 size, string label, float fontSize, TMPro.TMP_FontAsset font, Sprite sprite)
+    {
+        var img = UiImage(name, parent, pos, size);
+        var b = img.gameObject.AddComponent<UnityEngine.UI.Button>();
+        b.targetGraphic = img;
+        UIStyle.Button(b, sprite);
+        var t = UiText("Text (TMP)", img.rectTransform, Vector2.zero, size, fontSize, font, UIStyle.ButtonText, TMPro.TextAlignmentOptions.Center, true);
+        t.text = label;
+        return b;
     }
 
     // ---------- 預覽與打包 ----------
@@ -655,8 +817,8 @@ public static partial class MarketBuilder
         var cam = Camera.main;
         Capture(cam, dir + "/market_start.png");
 
-        var player = Object.FindObjectOfType<PlayerWalker>().transform;
-        player.position = new Vector3(AX + 0.5f, 0.9f, 14f);
+        var player = Object.FindObjectOfType<XRPlayer>().transform;
+        player.position = new Vector3(AX + 0.5f, 0f, 14f);
         player.rotation = Quaternion.Euler(0, 15, 0);
         Capture(cam, dir + "/market_street.png");
 
@@ -664,12 +826,12 @@ public static partial class MarketBuilder
         Capture(cam, dir + "/market_left.png");
 
         // 老街：從廣場往出口看
-        player.position = new Vector3(BX - 0.5f, 0.9f, LastStallZ - 10f);
+        player.position = new Vector3(BX - 0.5f, 0f, LastStallZ - 10f);
         player.rotation = Quaternion.Euler(0, 180, 0);
         Capture(cam, dir + "/market_oldstreet.png");
 
         // 盡頭廣場
-        player.position = new Vector3(AX + 1f, 0.9f, PlazaStartZ - 1f);
+        player.position = new Vector3(AX + 1f, 0f, PlazaStartZ - 1f);
         player.rotation = Quaternion.Euler(0, 60, 0);
         Capture(cam, dir + "/market_plaza.png");
 
@@ -713,7 +875,7 @@ public static partial class MarketBuilder
         string outPath = System.Environment.GetEnvironmentVariable("BUILD_OUT") ?? "Builds/NightMarket.app";
         PlayerSettings.runInBackground = true;
         PlayerSettings.productName = "星光夜市";
-        var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, outPath, BuildTarget.StandaloneOSX, BuildOptions.Development);
+        var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, outPath, BuildTarget.StandaloneOSX, BuildOptions.None);   // 展示版：不要 Development 的錯誤主控台
         Debug.Log("[Market] Build result: " + report.summary.result);
     }
 

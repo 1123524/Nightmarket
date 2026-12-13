@@ -123,7 +123,7 @@ public class ClawGame : MiniGame
         if (stage == 0) aimX = ping * area.x * 0.42f;
         else aimZ = ping * area.z * 0.38f;
         claw.localPosition = new Vector3(aimX, area.y - 0.15f, stage == 0 ? 0f : aimZ);
-        HandleMouse();
+        HandlePointer();
     }
 
     protected override void OnClick(Ray ray)

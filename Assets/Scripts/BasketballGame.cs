@@ -59,7 +59,7 @@ public class BasketballGame : MiniGame
         if (!running || flying) return;
         sweep += Time.deltaTime * 1.4f;
         power = Mathf.PingPong(sweep, 1f);
-        HandleMouse();
+        HandlePointer();
     }
 
     protected override void OnClick(Ray ray)

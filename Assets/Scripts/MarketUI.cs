@@ -3,8 +3,10 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 
 // 所有畫面 UI：設定預算、錢包與飽足度、攤位商店、小遊戲、包包、結算
+// XR 版：主面板是場景裡的 World Space Canvas（射線＋左鍵點），HUD 掛在相機前面
 public class MarketUI : MonoBehaviour
 {
     public static MarketUI Instance { get; private set; }
@@ -16,9 +18,15 @@ public class MarketUI : MonoBehaviour
     static readonly Color ButtonColor = new Color(0.85f, 0.25f, 0.2f);
     static readonly Color ButtonDisabled = new Color(0.35f, 0.33f, 0.35f);
 
+    public const float PanelDistance = 1.4f;
+    public Sprite panelSprite;   // UISprite（圓角），由 MarketBuilder 指定
+
     MarketGame game;
     Font font;
     Transform root;
+    Transform panelRoot, hudRoot;
+    MarketPhase placedPhase = (MarketPhase)(-1);
+    GameObject exitButton;
 
     GameObject setupPanel, hud, shopPanel, menuPanel, bagPanel, endPanel, resultPanel, gameHud, introPanel;
     Text introTitle, introBody, introCredit;
@@ -51,19 +59,17 @@ public class MarketUI : MonoBehaviour
         font = game.font;
 
         if (FindObjectOfType<EventSystem>() == null)
-            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            new GameObject("EventSystem", typeof(EventSystem), typeof(XRUIInputModule));
 
-        var canvasGo = new GameObject("UI Canvas");
-        var canvas = canvasGo.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        var scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = 0.5f;
-        canvasGo.AddComponent<GraphicRaycaster>();
-        root = canvasGo.transform;
+        var cam = game.player.Camera;
+        panelRoot = WorldCanvas("UI Canvas", null, 0.0008f, cam);
+        hudRoot = WorldCanvas("HUD Canvas", cam.transform, 0.00095f, cam);   // 1 m 前約 1.8 m 寬，桌機畫面四角剛好看得到
+        hudRoot.localPosition = new Vector3(0f, 0f, 1f);
+        hudRoot.localRotation = Quaternion.identity;
 
+        root = hudRoot;
         BuildHud();
+        root = panelRoot;
         BuildSetup();
         BuildShop();
         BuildMenu();
@@ -74,6 +80,30 @@ public class MarketUI : MonoBehaviour
     }
 
     // ---------- 建立畫面 ----------
+
+    // 講義 Week 13 的 XR UI Canvas：World Space＋TrackedDeviceGraphicRaycaster
+    static Transform WorldCanvas(string name, Transform parent, float scale, Camera cam)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        if (parent) go.transform.SetParent(parent, false);
+        var canvas = go.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.worldCamera = cam;
+        go.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 2f;
+        go.AddComponent<TrackedDeviceGraphicRaycaster>();
+        var rt = (RectTransform)go.transform;
+        rt.sizeDelta = new Vector2(1920, 1080);
+        rt.localScale = Vector3.one * scale;
+        return go.transform;
+    }
+
+    // 換到需要面板的階段時，把主面板放到玩家正前方（之後不跟著頭動）
+    void PlacePanels()
+    {
+        var head = game.player.Camera.transform;
+        var pose = PanelPlacement.InFront(head.position, head.forward, PanelDistance);
+        panelRoot.SetPositionAndRotation(pose.position, pose.rotation);
+    }
 
     void BuildHud()
     {
@@ -96,18 +126,17 @@ public class MarketUI : MonoBehaviour
         bagText = Label(bagBg.transform, 32, TextAnchor.MiddleCenter, Color.white);
         Stretch(bagText.rectTransform, 0);
 
-        var cross = Panel(hud.transform, new Color(1f, 1f, 1f, 0.85f));
-        Place(cross.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(8, 8));
+        exitButton = Button(hud.transform, "回家結算", new Vector2(0, -250), new Vector2(380, 90), () => game.GoHome("逛完回家囉！")).gameObject;
 
         promptText = Label(hud.transform, 38, TextAnchor.MiddleCenter, Color.white);
         Place(promptText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -90), new Vector2(1200, 60));
 
         var help = Label(hud.transform, 24, TextAnchor.LowerLeft, new Color(1f, 1f, 1f, 0.75f));
-        Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(420, 40), new Vector2(800, 40));
-        help.text = "WASD 走路　Shift 快走　滑鼠 看　E 逛攤位　Tab 包包　Esc 選單";
+        Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(560, 40), new Vector2(1080, 40));
+        help.text = "Tab 切換到手　按住右鍵 轉頭　WASD 走路　左鍵 點攤位／按鈕　M 選單（包包）";
 
         toastText = Label(root, 44, TextAnchor.MiddleCenter, Gold);
-        Place(toastText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 270), new Vector2(1600, 70));
+        Place(toastText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(1600, 70));   // 上方，不擋面板按鈕
 
         gameHud = Group("GameHud");
         var gBg = Panel(gameHud.transform, new Color(0.08f, 0.04f, 0.1f, 0.8f));
@@ -118,7 +147,9 @@ public class MarketUI : MonoBehaviour
 
     void BuildSetup()
     {
-        setupPanel = Panel(root, new Color(0.05f, 0.02f, 0.08f, 0.88f)).gameObject;
+        var setupImg = Panel(root, Color.black);
+        UIStyle.Panel(setupImg, panelSprite);
+        setupPanel = setupImg.gameObject;
         Stretch(setupPanel.GetComponent<RectTransform>(), 0);
         var t = setupPanel.transform;
 
@@ -148,14 +179,14 @@ public class MarketUI : MonoBehaviour
         Button(t, "出發逛夜市！", new Vector2(0, -200), new Vector2(460, 100), () => game.BeginWalking(), new Color(0.2f, 0.65f, 0.3f));
 
         var help = Label(t, 30, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.8f));
-        Place(help.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -360), new Vector2(1700, 120));
-        help.text = "街道兩旁有吃的、玩的、買的攤位，每買一樣就會從錢包扣錢\n錢花光或走到街尾出口就結束，看看今晚收穫多少！";
+        Place(help.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -380), new Vector2(1800, 130));
+        help.text = "怎麼玩：①按 Tab 切換到手，才會出現射線　②按住右鍵轉頭、WASD 走路\n③射線指著攤位或按鈕，按左鍵　④錢花光或走到出口按「回家結算」，M 開選單";
         RefreshBudget();
     }
 
     void BuildShop()
     {
-        shopPanel = Panel(root, PanelColor).gameObject;
+        shopPanel = Styled(root);
         var rt = shopPanel.GetComponent<RectTransform>();
         Place(rt, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000, 760));
         var t = shopPanel.transform;
@@ -170,7 +201,7 @@ public class MarketUI : MonoBehaviour
 
         // 製作中的進度條（蓋在商品列表上）
         // 製作中只在畫面下方顯示一條小進度條，不擋住攤位
-        prepBox = Panel(root, new Color(0.08f, 0.04f, 0.1f, 0.8f)).gameObject;
+        prepBox = Styled(hudRoot);
         Place(prepBox.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0, 150), new Vector2(900, 140));
         prepText = Label(prepBox.transform, 34, TextAnchor.MiddleCenter, Color.white);
         Place(prepText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 28), new Vector2(860, 80));
@@ -182,13 +213,13 @@ public class MarketUI : MonoBehaviour
 
         shopWallet = Label(t, 34, TextAnchor.MiddleLeft, Gold);
         Place(shopWallet.rectTransform, new Vector2(0f, 0f), new Vector2(260, 60), new Vector2(440, 60));
-        Button(t, "離開（Esc）", new Vector2(300, -320), new Vector2(260, 80), () => game.CloseStall(), new Color(0.3f, 0.3f, 0.45f));
+        Button(t, "離開", new Vector2(300, -320), new Vector2(260, 80), () => game.CloseStall(), new Color(0.3f, 0.3f, 0.45f));
     }
 
     void BuildMenu()
     {
-        menuPanel = Panel(root, PanelColor).gameObject;
-        Place(menuPanel.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700, 420));
+        menuPanel = Styled(root);
+        Place(menuPanel.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(-320, 0), new Vector2(700, 420));   // 右邊留給包包
         var title = Label(menuPanel.transform, 56, TextAnchor.MiddleCenter, Gold);
         Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(600, 80));
         title.text = "休息一下";
@@ -198,7 +229,7 @@ public class MarketUI : MonoBehaviour
 
     void BuildBag()
     {
-        bagPanel = Panel(root, PanelColor).gameObject;
+        bagPanel = Styled(root);
         Place(bagPanel.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(-330, 0), new Vector2(600, 820));
         var title = Label(bagPanel.transform, 48, TextAnchor.MiddleCenter, Gold);
         Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -50), new Vector2(560, 70));
@@ -212,7 +243,7 @@ public class MarketUI : MonoBehaviour
 
     void BuildIntro()
     {
-        introPanel = Panel(root, new Color(0.08f, 0.04f, 0.1f, 0.96f)).gameObject;
+        introPanel = Styled(root);
         Place(introPanel.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(1680, 860));
         var t = introPanel.transform;
 
@@ -221,6 +252,7 @@ public class MarketUI : MonoBehaviour
         var camGo = new GameObject("IntroPreviewCamera");
         previewCam = camGo.AddComponent<Camera>();
         previewCam.CopyFrom(Camera.main);
+        previewCam.stereoTargetEye = StereoTargetEyeMask.None;   // 只畫到 RenderTexture，不要進 XR
         previewCam.fieldOfView = 42f;
         previewCam.targetTexture = previewRT;
         previewCam.enabled = false;
@@ -244,7 +276,7 @@ public class MarketUI : MonoBehaviour
         Place(introBody.rectTransform, new Vector2(0f, 1f), new Vector2(1250, -430), new Vector2(780, 460));
         introBody.lineSpacing = 1.15f;
 
-        Button(t, "繼續逛 Continue（Esc）", new Vector2(0, -375), new Vector2(520, 80), () => game.CloseIntro(), new Color(0.2f, 0.65f, 0.3f));
+        Button(t, "繼續逛 Continue", new Vector2(0, -375), new Vector2(520, 80), () => game.CloseIntro(), new Color(0.2f, 0.65f, 0.3f));
         introPanel.SetActive(false);
     }
 
@@ -293,7 +325,7 @@ public class MarketUI : MonoBehaviour
 
     void BuildResult()
     {
-        resultPanel = Panel(root, PanelColor).gameObject;
+        resultPanel = Styled(root);
         Place(resultPanel.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0, 60), new Vector2(900, 440));
         resultText = Label(resultPanel.transform, 46, TextAnchor.MiddleCenter, Color.white);
         Place(resultText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(840, 240));
@@ -307,11 +339,11 @@ public class MarketUI : MonoBehaviour
 
     void BuildEnd()
     {
-        endPanel = Panel(root, new Color(0.05f, 0.02f, 0.08f, 0.93f)).gameObject;
+        endPanel = Styled(root);
         Stretch(endPanel.GetComponent<RectTransform>(), 0);
         endText = Label(endPanel.transform, 36, TextAnchor.UpperCenter, Color.white);
         Place(endText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -460), new Vector2(1600, 840));
-        Button(endPanel.transform, "再逛一次（R）", new Vector2(0, -440), new Vector2(420, 90),
+        Button(endPanel.transform, "再逛一次", new Vector2(0, -440), new Vector2(420, 90),
             () => UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex),
             new Color(0.2f, 0.65f, 0.3f));
     }
@@ -321,6 +353,11 @@ public class MarketUI : MonoBehaviour
     void Update()
     {
         var phase = game.Phase;
+        if (phase != placedPhase)
+        {
+            placedPhase = phase;
+            if (phase != MarketPhase.Walking && phase != MarketPhase.MiniGame) PlacePanels();
+        }
         setupPanel.SetActive(phase == MarketPhase.Setup);
         hud.SetActive(phase == MarketPhase.Walking || phase == MarketPhase.Shopping || phase == MarketPhase.Menu);
         gameHud.SetActive(phase == MarketPhase.MiniGame && game.CurrentGame != null && !resultPanel.activeSelf);
@@ -332,30 +369,30 @@ public class MarketUI : MonoBehaviour
         if (previewCam.enabled) UpdatePreviewCamera();
         if (!showIntro) shownIntro = null;
         menuPanel.SetActive(phase == MarketPhase.Menu);
-        bagPanel.SetActive(phase == MarketPhase.Walking && Input.GetKey(KeyCode.Tab));
+        bagPanel.SetActive(phase == MarketPhase.Menu);   // 包包改在選單裡看（Tab 是模擬器切換頭/手的鍵）
         if (phase != MarketPhase.Ended) endPanel.SetActive(false);
         if (game.CurrentGame == null) resultPanel.SetActive(false);
 
         walletText.text = $"錢包  NT${game.Money}";
         fullFill.anchorMax = new Vector2(game.Fullness / 100f, 1f);
         fullFillImage.color = game.Fullness > 85f ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.6f, 0.2f);
-        bagText.text = $"戰利品 {game.Purchases.Count(p => p.isPrize || p.kind != StallKind.Game)} 件（Tab）";
+        bagText.text = $"戰利品 {game.Purchases.Count(p => p.isPrize || p.kind != StallKind.Game)} 件（M）";
 
         promptText.text = "";
-        if (phase == MarketPhase.Walking)
-        {
-            if (game.player.LookedAtStall) promptText.text = game.player.LookedAtStall.Prompt;
-            else if (game.player.AtExit) promptText.text = "【E】走出夜市，回家結算";
-        }
+        exitButton.SetActive(phase == MarketPhase.Walking && game.player.AtExit);
+        if (phase == MarketPhase.Walking && game.player.LookedAtStall) promptText.text = game.player.LookedAtStall.Prompt;
 
         if (phase == MarketPhase.Shopping && (game.CurrentStall != shownStall || game.Money != shownMoney || game.IsPreparing != shownPreparing)) RefreshShop();
         prepBox.SetActive(phase == MarketPhase.Shopping && game.IsPreparing);
         if (prepBox.activeSelf)
         {
             var item = game.Preparing;
-            float left = item.prepTime * (1f - game.PrepProgress);
+            float left = game.PrepTotal * (1f - game.PrepProgress);
             string dots = new string('.', 1 + (int)(Time.time * 3f) % 3);
-            prepText.text = $"老闆{item.PrepVerb}{dots}　<color=#FFD24A>{item.name}</color>　<size=28>還要 {left:0.0} 秒</size>\n<size=24><color=#CCCCCC>{item.En}</color></size>";
+            int ahead = game.QueueAhead;
+            prepText.text = ahead > 0
+                ? $"排隊中{dots}　前面還有 <color=#FFD24A>{ahead}</color> 位客人　<size=28>還要 {left:0.0} 秒</size>\n<size=24><color=#CCCCCC>Waiting in line</color></size>"
+                : $"老闆{item.PrepVerb}{dots}　<color=#FFD24A>{item.name}</color>　<size=28>還要 {left:0.0} 秒</size>\n<size=24><color=#CCCCCC>{item.En}</color></size>";
             prepFill.anchorMax = new Vector2(game.PrepProgress, 1f);
         }
         if (phase != MarketPhase.Shopping) shownStall = null;
@@ -387,6 +424,7 @@ public class MarketUI : MonoBehaviour
 
     public void ShowGameResult(string result, string prize)
     {
+        PlacePanels();
         resultPanel.SetActive(true);
         resultText.text = $"{result}\n\n<color=#FFD24A>獲得：{prize}</color>";
     }
@@ -499,7 +537,15 @@ public class MarketUI : MonoBehaviour
         go.transform.SetParent(parent, false);
         var img = go.AddComponent<Image>();
         img.color = color;
+        img.raycastTarget = false;   // 只有按鈕擋射線，不然 HUD 會擋住攤位
         return img;
+    }
+
+    GameObject Styled(Transform parent)
+    {
+        var img = Panel(parent, Color.black);
+        UIStyle.Panel(img, panelSprite);
+        return img.gameObject;
     }
 
     Text Label(Transform parent, int size, TextAnchor anchor, Color color)
@@ -523,17 +569,16 @@ public class MarketUI : MonoBehaviour
 
     Button Button(Transform parent, string label, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction onClick, Color? color = null)
     {
-        var img = Panel(parent, color ?? ButtonColor);
+        var img = Panel(parent, Color.white);
+        img.raycastTarget = true;
         Place(img.rectTransform, new Vector2(0.5f, 0.5f), pos, size);
         var b = img.gameObject.AddComponent<Button>();
         b.targetGraphic = img;
         b.onClick.AddListener(() => AudioManager.Play("click"));
         b.onClick.AddListener(onClick);
-        var colors = b.colors;
-        colors.highlightedColor = new Color(1.2f, 1.2f, 1.2f);
-        colors.pressedColor = new Color(0.8f, 0.8f, 0.8f);
-        b.colors = colors;
-        var t = Label(img.transform, Mathf.RoundToInt(Mathf.Min(40, size.y * 0.45f)), TextAnchor.MiddleCenter, Color.white);
+        UIStyle.Button(b, panelSprite, color == ButtonDisabled ? ButtonDisabled : (Color?)null);
+        var t = Label(img.transform, Mathf.RoundToInt(Mathf.Min(40, size.y * 0.45f)), TextAnchor.MiddleCenter, UIStyle.ButtonText);
+        Destroy(t.GetComponent<Outline>());
         Stretch(t.rectTransform, 4);
         t.text = label;
         return b;

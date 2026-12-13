@@ -63,6 +63,18 @@ public static class MarketLayout
         return new Vector3(best.x, p.y, best.y);
     }
 
+    // XR 頭部跑出可走範圍時，XR Origin 要往回推多少（只算水平）
+    // 頭的高度範圍（模擬器 Q/E 會上下移動頭，不能穿進屋頂或地板）
+    public const float MinHeadHeight = 1.2f, MaxHeadHeight = 2.0f;
+    public static float HeightCorrection(float headY) => Mathf.Clamp(headY, MinHeadHeight, MaxHeadHeight) - headY;
+
+    public static Vector3 OriginCorrection(Vector3 headPos)
+    {
+        var d = ClampToWalkable(headPos) - headPos;
+        d.y = HeightCorrection(headPos.y);
+        return d;
+    }
+
     // 在出口附近：入口廣場的大牌樓外，或盡頭廣場的另一頭
     public static bool IsAtExit(Vector3 p) => p.z < EntranceZ - 1f || p.z > PlazaEndZ + 1f;
 }
