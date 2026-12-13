@@ -2,10 +2,15 @@
 
 Unity 2022.3 XR 逛夜市遊戲（XR Interaction Toolkit；PC 展示用 XR Device Simulator，滑鼠＋鍵盤操作）
 
-## 開啟方式
-1. Unity Hub → Add → 選這個資料夾（NightMarket）
-2. 開啟 `Assets/Scenes/NightMarketWalk.unity`
-3. 按 Play ▶
+## 開啟方式（組員：Windows / Mac 都可以）
+1. 安裝 **Unity 2022.3.62f3**（版本要一樣）與 **GitHub Desktop**
+2. GitHub Desktop → File → Clone repository → 選這個 repo
+   - **不要用網頁的 Download ZIP**：模型、貼圖、字型用 Git LFS 存，ZIP 只會拿到指標檔，打開會缺模型／粉紅色
+3. Unity Hub → Add → 選 clone 下來的資料夾（第一次開要匯入素材，約 10–20 分鐘）
+4. 開啟 `Assets/Scenes/NightMarketWalk.unity`，按 Play ▶（用 XR Device Simulator 操作，見下方「操作」）
+5. 想跑測試：Window → General → Test Runner → EditMode → Run All（應全部通過）
+
+注意：場景是 `MarketBuilder` 產生的，不要多人同時改 `NightMarketWalk.unity`（合併衝突無法手動解）。要改場景請改程式，再用選單 **Night Market → Rebuild Market Scene** 重建。
 
 ## 玩法
 1. 開場先設定今晚要帶多少錢（NT$100～5000）
