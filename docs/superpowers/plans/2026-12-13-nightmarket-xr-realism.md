@@ -11,7 +11,7 @@
 **Spec:** 本對話中與使用者確認的需求（2026-12-13），摘要如下，無另外的 spec 檔：
 - 分組專案，使用者是 GitHub leader，全部改動由使用者負責
 - 展示用 PC（XR Device Simulator），系統未定 → 先輸出 Mac 版，Windows 之後再說
-- 攤位 76 → 40，每排 10 攤（清單見 Task 2）
+- 攤位 80 → 40，每排 10 攤（清單見 Task 2）
 - 人物換成 `~/Desktop/Mixamo` 的 5 個角色與 9 個動作
 - 真實性：饒河夜市藍本＋熱門攤位排隊＋老闆叫賣字幕泡泡；**不做**真實錄音、不改價格
 - 老師規格：`~/Desktop/IN309 Week 14 – Play on Desktop PC.pdf`（優先）
@@ -98,7 +98,7 @@ Expected: exit code 0，`results.xml` 有 `passed="1"`。若測試沒被發現�
 
 - [ ] **Step 5: 寫 `PROGRESS.md` 初版，第一次 commit**
 
-PROGRESS.md 記錄：76 攤現況、`Scripts`＋`Editor` 6,827 行、測試 1 個、本計畫路徑。
+PROGRESS.md 記錄：80 攤現況、`Scripts`＋`Editor` 6,827 行、測試 1 個、本計畫路徑。
 
 ```bash
 git add -A && git commit -m "chore: init repo with LFS and test framework"
@@ -110,7 +110,7 @@ git add -A && git commit -m "chore: init repo with LFS and test framework"
 
 ---
 
-### Task 2: 攤位砍半（76 → 40）
+### Task 2: 攤位砍半（80 → 40）
 
 **Files:**
 - Modify: `Assets/Scripts/MarketData.cs`（`Left`、`Right` 陣列）
@@ -128,8 +128,8 @@ static readonly string[][] Expected =
 {
     new[] { "豪大雞排","珍珠奶茶","射氣球","臭豆腐","大腸包小腸","胡椒餅","套圈圈","地瓜球","飾品小舖","夾娃娃機" },
     new[] { "蚵仔煎","鹽酥雞","烤玉米","撈金魚","豆花冰品","雞蛋糕","糖葫蘆","滷味","刮刮樂","台灣伴手禮" },
-    new[] { "古早味柑仔店","肉圓","棒球九宮格","筒仔米糕","用餐區","豬血糕","牛肉麵","彈珠台","黑輪甜不辣","公廁" },
-    new[] { "自拍打卡牆","棺材板","烤肉串","花生捲冰淇淋","公仔扭蛋","廟口","滷肉飯","仙草粉圓冰","休息區","石頭烤地瓜" },
+    new[] { "古早味柑仔店","肉圓","棒球九宮格","筒仔米糕","捏麵人","用餐區","豬血糕","牛肉麵","彈珠台","公廁" },
+    new[] { "自拍打卡牆","棺材板","烤肉串","花生捲冰淇淋","公仔扭蛋","廟口","滷肉飯","仙草粉圓冰","畫糖人","石頭烤地瓜" },
 };
 [Test] public void Rows_MatchKeepList() { for (int r = 0; r < 4; r++) CollectionAssert.AreEqual(Expected[r], MarketData.Rows[r].Select(s => s.name).ToArray()); }
 [Test] public void StallsPerRow_IsTen() => Assert.AreEqual(10, MarketLayout.StallsPerRow);
@@ -147,10 +147,10 @@ static readonly string[][] Expected =
 Run: 共用指令 `BuildAndPreview`
 Expected: log 無 error；截圖中街道長度約為原來一半、盡頭廣場跟著往前移。
 
-- [ ] **Step 6: 更新 README 攤位章節（改成 40 攤、更正原本誤寫的 80 攤），commit**
+- [ ] **Step 6: 更新 README 攤位章節（改成 40 攤），commit**
 
 ```bash
-git commit -am "feat: cut stalls from 76 to 40"
+git commit -am "feat: cut stalls from 80 to 40"
 ```
 
 ---
