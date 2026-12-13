@@ -85,7 +85,7 @@ public class GoldfishGame : MiniGame
         if (ending) return;
         timeLeft -= Time.deltaTime;
 
-        HandleMouse();
+        HandlePointer();
 
         if (paper <= 0f || timeLeft <= 0f || fish.Count == 0)
         {

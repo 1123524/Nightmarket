@@ -28,6 +28,7 @@ public static class SmokePlay
     static int frame;
     static readonly List<string> errors = new List<string>();
     static string dir;
+    static Vector3 headBefore;
 
     public static void Run()
     {
@@ -70,7 +71,25 @@ public static class SmokePlay
             case 305: Object.FindObjectOfType<DialogueManager>().StartDialogue(); break;
             case 330: Shot("6_guide_typing"); break;
             case 400: Shot("7_guide_line"); Debug.Log("[Smoke] talking=" + GameObject.Find("NPC").GetComponent<Animator>().GetBool("IsTalking")); break;
-            case 410:
+            case 410:   // 小遊戲：射氣球
+                Object.FindObjectOfType<DialogueManager>().CloseDialogue();
+                headBefore = game.player.HeadPosition;
+                foreach (var s in Object.FindObjectsOfType<Stall>())
+                    if (s.Info.name == "射氣球") game.OpenStall(s);
+                game.StartMiniGame(game.CurrentStall.miniGame);
+                break;
+            case 450: Shot("8_minigame"); break;
+            case 460: case 470: case 480: case 490: case 500:
+                if (game.CurrentGame != null) game.CurrentGame.Click(new Ray(game.player.Camera.transform.position, game.player.Camera.transform.forward));
+                break;
+            case 560: Shot("9_minigame_after"); Debug.Log("[Smoke] game status=" + (game.CurrentGame != null ? game.CurrentGame.Status : "ended")); break;
+            case 570: if (game.CurrentGame != null) game.CurrentGame.GetType().GetMethod("Finish", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(game.CurrentGame, new object[] { "安慰獎", "smoke" }); break;
+            case 580: game.LeaveMiniGame(); break;
+            case 600:
+                Debug.Log($"[Smoke] back distance={(game.player.HeadPosition - headBefore).magnitude:0.00} phase={game.Phase}");
+                Shot("10_back");
+                break;
+            case 610:
                 File.WriteAllText(Path.Combine(dir, "errors.txt"), string.Join("\n\n", errors));
                 Debug.Log($"[Smoke] done, errors={errors.Count}");
                 EditorApplication.update -= Tick;

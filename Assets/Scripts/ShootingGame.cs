@@ -79,7 +79,7 @@ public class ShootingGame : MiniGame
             if (d.x < -width / 2f) d.x += width;
             d.t.localPosition = new Vector3(d.x, d.y, 0f);
         }
-        HandleMouse();
+        HandlePointer();
     }
 
     protected override void OnClick(Ray ray)

@@ -63,12 +63,12 @@ public class PachinkoGame : MiniGame
             Simulate(Time.deltaTime);
             return;
         }
-        if (Input.GetMouseButtonDown(0)) { charging = true; sweep = 0f; }
+        if (Player.TriggerDown) { charging = true; sweep = 0f; }   // 按住 Trigger 蓄力
         if (charging)
         {
             sweep += Time.deltaTime * 1.2f;
             power = Mathf.PingPong(sweep, 1f);
-            if (Input.GetMouseButtonUp(0)) Launch(power);
+            if (!Player.TriggerHeld) Launch(power);                 // 放開發射
         }
     }
 

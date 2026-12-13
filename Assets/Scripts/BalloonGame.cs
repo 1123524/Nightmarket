@@ -72,7 +72,7 @@ public class BalloonGame : MiniGame
             balloons[i].localPosition = p + new Vector3(Mathf.Sin(t * 1.7f + i) * 0.07f, Mathf.Sin(t * 2.3f + i * 0.5f) * 0.05f, 0f);
         }
 
-        HandleMouse();
+        HandlePointer();
     }
 
     protected override void OnClick(Ray ray)

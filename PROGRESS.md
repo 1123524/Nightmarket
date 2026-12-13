@@ -6,11 +6,12 @@
 ## 現況數字
 - 攤位：80（改造前）
 - 程式碼：`Assets/Scripts` + `Assets/Editor` 共 6,827 行（改造前）
-- EditMode 測試：25（另有 `SmokePlay` 跑 Play mode 截圖＋例外檢查）
+- EditMode 測試：26（另有 `SmokePlay` 跑 Play mode 截圖＋例外檢查）
 
 ## 已完成
 - [x] Task 1 備份、git（LFS）、Unity Test Framework
 - [x] Task 2 攤位 80 → 40（每排 10）
+- [x] Task 8 小遊戲改用 XR 射線＋Trigger（模擬器左鍵；彈珠台按住蓄力放開發射）
 - [x] Task 7 入口導覽員 NPC（老師的 DialogueManager、TextMeshPro 中文字型、Idle/Talking）
 - [x] 周邊環境獨立成 `Environment`，預留 360 實景（見 `Assets/Environment/README.md`；尚未用實際照片測過）
 - [x] Task 6 場景內 UI（World Space＋射線點擊、Week 13 樣式、包包移到 Esc 選單、背景音樂關閉）
@@ -19,7 +20,7 @@
 - [x] Task 3 Mixamo 真人（5 角色、8 動作、`Mixamo.controller`；路人 24 人；公仔攤小公仔仍是方塊人）
 
 ## 未完成
-- [ ] Task 8–11（見計畫）
+- [ ] Task 9–11（見計畫）
 - [ ] Task 5 待確認：Simulator 實際操作（走路、被擋、點攤位、商店時不能走、小遊戲視角）
 - [ ] Task 3 待確認：Unity Play 實測 FPS（目標 ≥ 45）
 
