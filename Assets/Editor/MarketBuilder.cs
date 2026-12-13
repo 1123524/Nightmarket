@@ -684,6 +684,8 @@ public static partial class MarketBuilder
         setup.transform.SetPositionAndRotation(new Vector3(AX * 0.5f, 0f, MarketLayout.EntranceZ + 2f), Quaternion.Euler(0, 15f, 0));   // 從入口大牌樓進來
         var origin = setup.GetComponentInChildren<Unity.XR.CoreUtils.XROrigin>();
         origin.CameraYOffset = 1.6f;   // 眼睛高度
+        // 拿掉移動／轉頭時四周變黑的舒適暈影（使用者要求，PC 展示不需要）
+        foreach (var v in origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.TunnelingVignetteController>(true)) v.gameObject.SetActive(false);
 
         var cam = origin.Camera;
         cam.fieldOfView = 65f;
