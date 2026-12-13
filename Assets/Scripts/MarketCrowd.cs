@@ -9,31 +9,37 @@ public class MarketCrowd : MonoBehaviour
     public int count = 24;
 
     Vector3[][] routes;
-    readonly System.Collections.Generic.List<CrowdWalker> walkers = new System.Collections.Generic.List<CrowdWalker>();
-    float refillTimer;
+    float queueTimer;
+    int nextCustomerId;
 
-    public const int MinQueue = 3;          // 熱門攤位至少排這麼多人
-    public const float RefillRadius = 10f;  // 從多遠內找路人來補
+    public const int MinQueue = 2, MaxQueue = 4;   // 熱門攤位隊伍維持在 2–4 人
+    public const float CustomerInterval = 3f;      // 太少人時，每 3 秒走來一位新客人
 
-    // 一個攤位每 2.5 秒做完一位，24 個路人隨機經過補不上，所以人太少時主動找附近路人去排
+    // 排隊客人：和逛街路人分開產生，買完就沿街走掉
     void Update()
     {
-        refillTimer -= Time.deltaTime;
-        if (refillTimer > 0f) return;
-        refillTimer = 1f;
+        queueTimer -= Time.deltaTime;
+        if (queueTimer > 0f) return;
+        queueTimer = CustomerInterval;
         foreach (var spot in StallQueueSpot.All)
-        {
-            if (spot.Queue.Count >= MinQueue) continue;
-            CrowdWalker best = null;
-            float bestD = RefillRadius;
-            foreach (var w in walkers)
-            {
-                if (!w.Free) continue;
-                float d = Vector3.Distance(w.transform.position, spot.SlotPosition(spot.Queue.Count));
-                if (d < bestD) { bestD = d; best = w; }
-            }
-            if (best != null) best.JoinQueue(spot);
-        }
+            if (spot.Queue.Count < Random.Range(MinQueue, MaxQueue + 1)) SpawnCustomer(spot, false);
+    }
+
+    void SpawnCustomer(StallQueueSpot spot, bool alreadyInLine)
+    {
+        int id = ++nextCustomerId;
+        if (!spot.Queue.TryJoin(id)) return;
+        var go = Instantiate(characterModels[Random.Range(0, characterModels.Length)]);
+        go.transform.localScale = Vector3.one * characterScale * Random.Range(0.92f, 1.08f);
+        var animator = go.GetComponent<Animator>() ?? go.AddComponent<Animator>();
+        animator.runtimeAnimatorController = controller;
+        animator.applyRootMotion = false;
+        var c = go.AddComponent<QueueCustomer>();
+        c.spot = spot;
+        c.id = id;
+        c.speed = Random.Range(0.9f, 1.2f);
+        go.transform.position = alreadyInLine ? spot.SlotPosition(spot.Queue.PositionOf(id)) : spot.EntryPoint;
+        go.transform.rotation = Quaternion.LookRotation(spot.SlotPosition(0) - spot.EntryPoint);
     }
 
     void Start()
@@ -60,10 +66,10 @@ public class MarketCrowd : MonoBehaviour
 
         for (int i = 0; i < count; i++) Spawn(true);
 
-        // 熱門攤位開場就有 2–3 人在排（另外加，不佔逛街人數）
+        // 熱門攤位開場就有 2–3 人在排
         foreach (var spot in StallQueueSpot.All)
             for (int n = Random.Range(2, 4); n > 0; n--)
-                Spawn(true).JoinQueueNow(spot);
+                SpawnCustomer(spot, true);
     }
 
     CrowdWalker Spawn(bool anywhere)
@@ -77,7 +83,6 @@ public class MarketCrowd : MonoBehaviour
         animator.SetBool("Walking", true);
 
         var w = go.AddComponent<CrowdWalker>();
-        walkers.Add(w);
         w.crowd = this;
         w.route = routes[Random.Range(0, routes.Length)];
         w.speed = Random.Range(0.8f, 1.3f);
@@ -89,7 +94,6 @@ public class MarketCrowd : MonoBehaviour
 
     public void Respawn(CrowdWalker w)
     {
-        walkers.Remove(w);
         Destroy(w.gameObject);
         Spawn(false);
     }

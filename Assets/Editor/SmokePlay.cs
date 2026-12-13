@@ -127,13 +127,13 @@ public static class SmokePlay
         return d;
     }
 
-    // 60 秒內完全沒動、又不在排隊的路人 = 卡住
+    // 60 秒內完全沒動的路人 = 卡住
     static void StuckCheck()
     {
         int stuck = 0;
         foreach (var kv in snap)
-            if (kv.Key != null && !kv.Key.InQueue && (kv.Key.transform.position - kv.Value).magnitude < 0.2f) stuck++;
-        Debug.Log($"[Smoke] t={Time.time - soakStart:0} stuck={stuck} queues=" + string.Join(",", System.Linq.Enumerable.Select(Object.FindObjectsOfType<StallQueueSpot>(), s => s.Queue.Count)));
+            if (kv.Key != null && (kv.Key.transform.position - kv.Value).magnitude < 0.2f) stuck++;
+        Debug.Log($"[Smoke] t={Time.time - soakStart:0} stuck={stuck} customers={Object.FindObjectsOfType<QueueCustomer>().Length} queues=" + string.Join(",", System.Linq.Enumerable.Select(Object.FindObjectsOfType<StallQueueSpot>(), s => s.Queue.Count)));
         if (stuck > 0) errors.Add($"{stuck} crowd walkers stuck");
         snap = Positions(); lastSnap = Time.time;
     }

@@ -56,3 +56,32 @@ public class StallQueueTests
         Assert.AreEqual(4, all.Count(s => s.hot));
     }
 }
+
+public class QueueCustomerTests
+{
+    [Test] public void Front_IsFirstJoined_NullWhenEmpty()
+    {
+        var q = new StallQueue(5);
+        Assert.IsNull(q.Front);
+        q.TryJoin(7); q.TryJoin(8);
+        Assert.AreEqual(7, q.Front);
+    }
+
+    // 只有站到第一格的客人才開始計時：沒到就不叫號
+    [Test] public void Spot_DoesNotServe_UntilFrontArrived()
+    {
+        var go = new UnityEngine.GameObject("spot");
+        var spot = go.AddComponent<StallQueueSpot>();
+        spot.Queue.TryJoin(1);
+        var update = typeof(StallQueueSpot).GetMethod("Update", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        for (int i = 0; i < 200; i++) update.Invoke(spot, null);   // deltaTime 在 EditMode 不為 0 也不會叫號
+        Assert.AreEqual(0, spot.Queue.PositionOf(1));
+        UnityEngine.Object.DestroyImmediate(go);
+    }
+
+    // 逛街路人不參與排隊（之前被抓去補隊伍，會一直來回走）
+    [Test] public void CrowdWalker_HasNoQueueLogic()
+    {
+        StringAssert.DoesNotContain("StallQueueSpot", System.IO.File.ReadAllText("Assets/Scripts/CrowdWalker.cs"));
+    }
+}

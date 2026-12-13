@@ -30,6 +30,7 @@ public class StallQueue
     }
 
     public int PositionOf(int id) => ids.IndexOf(id);
+    public int? Front => ids.Count > 0 ? ids[0] : (int?)null;
 
     public int? Tick(float dt)
     {
