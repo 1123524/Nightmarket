@@ -63,7 +63,7 @@ public static partial class MarketBuilder
         BuildGate(new Vector3(0, 0, PlazaEndZ), "星光夜市", "廣場出入口 Plaza Gate", 5f);
         BuildPlaza();
         BuildStreetSigns();
-        BuildBuildings();
+        BuildEnvironment();
         BuildStringLights();
 
         var player = BuildPlayer();
@@ -575,9 +575,23 @@ public static partial class MarketBuilder
 
     // ---------- 背景 ----------
 
-    static void BuildBuildings()
+    // ---------- 周邊環境（遠景）----------
+    // 和攤位、走道、人物、遊戲邏輯完全分開，之後可整塊換成 360 實景：
+    // 把全景照片做成 Skybox/Panoramic 材質存成 Sky360Path，重建場景就會改用實景天空、不再產生方塊大樓。
+    public const string Sky360Path = "Assets/Environment/Sky360.mat";
+    static Material Sky360 => AssetDatabase.LoadAssetAtPath<Material>(Sky360Path);
+
+    static void BuildEnvironment()
     {
-        var root = Group("Buildings").transform;
+        var env = Group("Environment").transform;
+        var sky = Sky360;
+        if (sky != null) RenderSettings.skybox = sky;
+        else BuildBuildings(env);
+    }
+
+    static void BuildBuildings(Transform parent)
+    {
+        var root = Group("Buildings", parent).transform;
         string[] neon = { "旅社", "藥局", "KTV", "小吃", "按摩", "電玩", "書局", "茶行", "當舖", "銀樓" };
         string[] neonMats = { "BulbPink", "BulbCyan", "BulbGreen", "Bulb" };
         Color[] neonColors = { new Color(1f, 0.4f, 0.7f), new Color(0.4f, 0.9f, 1f), new Color(0.5f, 1f, 0.5f), new Color(1f, 0.85f, 0.5f) };
@@ -651,7 +665,7 @@ public static partial class MarketBuilder
         cam.fieldOfView = 65f;
         cam.nearClipPlane = 0.05f;
         cam.farClipPlane = 200f;
-        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.clearFlags = Sky360 != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;   // 有 360 實景就顯示天空盒
         cam.backgroundColor = new Color(0.03f, 0.03f, 0.08f);
 
         return origin.gameObject.AddComponent<XRPlayer>();

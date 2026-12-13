@@ -11,6 +11,7 @@
 ## 已完成
 - [x] Task 1 備份、git（LFS）、Unity Test Framework
 - [x] Task 2 攤位 80 → 40（每排 10）
+- [x] 周邊環境獨立成 `Environment`，預留 360 實景（見 `Assets/Environment/README.md`；尚未用實際照片測過）
 - [x] Task 6 場景內 UI（World Space＋射線點擊、Week 13 樣式、包包移到 Esc 選單、背景音樂關閉）
 - [x] Task 5 XRPlayer 取代 PlayerWalker（XR Interaction Setup、射線＋左鍵逛攤、頭部限制在街道內）
 - [x] Task 4 XR 套件：XRI 2.6.4、OpenXR 1.14.3、XR Device Simulator（Build 也會出現）、Input = Both
