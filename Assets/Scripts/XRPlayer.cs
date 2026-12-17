@@ -9,7 +9,7 @@ using UnityEngine.XR.Interaction.Toolkit;
 public class XRPlayer : MonoBehaviour
 {
     public float interactDistance = 4f;
-    public float moveSpeed = 1.4f;
+    public float moveSpeed = 2.4f;   // 使用者覺得 1.4（正常走路）太慢
     public float snapTurnAmount = 45f;
 
     XROrigin origin;
