@@ -6,7 +6,7 @@
 ## 現況數字
 - 攤位：80（改造前）
 - 程式碼：`Assets/Scripts` + `Assets/Editor` 共 6,827 行（改造前）
-- EditMode 測試：50（另有 `SmokePlay` 跑 Play mode 截圖＋例外檢查）
+- EditMode 測試：52（另有 `SmokePlay` 跑 Play mode 截圖＋例外檢查、`SignShots` 拍招牌排版）
 
 ## 已完成
 - [x] Task 1 備份、git（LFS）、Unity Test Framework

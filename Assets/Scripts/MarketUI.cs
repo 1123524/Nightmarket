@@ -131,9 +131,10 @@ public class MarketUI : MonoBehaviour
         promptText = Label(hud.transform, 38, TextAnchor.MiddleCenter, Color.white);
         Place(promptText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -90), new Vector2(1200, 60));
 
-        var help = Label(hud.transform, 24, TextAnchor.LowerLeft, new Color(1f, 1f, 1f, 0.75f));
-        Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(560, 40), new Vector2(1080, 40));
-        help.text = "Tab 切換到手　按住右鍵 轉頭　WASD 走路　左鍵 點攤位／按鈕　M 選單（包包）";
+        // 操作提示放上方中間（錢包和戰利品之間），放下面會被手把擋住
+        var help = Label(hud.transform, 24, TextAnchor.UpperCenter, new Color(1f, 1f, 1f, 0.8f));
+        Place(help.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(900, 80));
+        help.text = "Tab 切換到手　按住右鍵 轉頭　WASD 走路\n左鍵 點攤位／按鈕　M 選單（包包）";
 
         toastText = Label(root, 44, TextAnchor.MiddleCenter, Gold);
         Place(toastText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(1600, 70));   // 上方，不擋面板按鈕

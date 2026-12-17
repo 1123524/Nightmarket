@@ -414,13 +414,14 @@ public static partial class MarketBuilder
         }
         Prim(PrimitiveType.Cube, "Valance", s, new Vector3(0, 2.72f, 1.62f), new Vector3(5.4f, 0.3f, 0.04f), color);
         Prim(PrimitiveType.Cube, "SignBoard", s, new Vector3(0, 2.25f, 1.5f), new Vector3(3.2f, 0.62f, 0.08f), "SignBg");
-        WorldText(info.name, s, s.TransformPoint(new Vector3(0, 2.32f, 1.55f)), facingStreet, 90, glow, 0.005f, new Vector2(620, 100));
-        WorldText(info.En, s, s.TransformPoint(new Vector3(0, 2.08f, 1.55f)), facingStreet, 34, Color.white, 0.005f, new Vector2(620, 40));
+        // 中文在上、英文在下，兩行之間留空，不重疊；中文頂端留在燈泡串（2.55 m）下面
+        WorldText(info.name, s, s.TransformPoint(new Vector3(0, 2.33f, 1.55f)), facingStreet, 64, glow, 0.005f, new Vector2(620, 80));
+        WorldText(info.En, s, s.TransformPoint(new Vector3(0, 2.04f, 1.55f)), facingStreet, 26, Color.white, 0.005f, new Vector2(620, 36));
 
         // 燈泡串與攤位燈
         string[] bulbs = { "Bulb", "BulbPink", "BulbCyan", "BulbGreen" };
         for (int b = 0; b < 14; b++)
-            Prim(PrimitiveType.Sphere, "Bulb", s, new Vector3(-2.6f + b * 0.4f, 2.55f - Mathf.Sin(b / 13f * Mathf.PI) * 0.12f, 1.66f),
+            Prim(PrimitiveType.Sphere, "Bulb", s, new Vector3(-2.6f + b * 0.4f, 2.66f - Mathf.Sin(b / 13f * Mathf.PI) * 0.12f, 1.66f),
                 Vector3.one * 0.07f, bulbs[(b + index) % bulbs.Length]);
         PointLight(s, new Vector3(0, 2.4f, 0.6f), Color.Lerp(new Color(1f, 0.85f, 0.6f), info.color, 0.25f), 2.2f, 6.5f);
 
@@ -447,10 +448,18 @@ public static partial class MarketBuilder
 
         // 背牆上的中英文菜單和料理方式
         string method = MarketData.CookingMethod(info.name);
-        string menu = (method != "" ? $"<size=30><color=#FFB060>{method}</color></size>\n" : "") +
-            string.Join("\n", info.items.Select(i => $"{i.name} <color=#FFD24A>${i.price}</color>\n<size=24><color=#CCCCCC>{i.En}</color></size>"));
-        Prim(PrimitiveType.Cube, "MenuBoard", s, new Vector3(0.9f, 1.62f, -1.38f), new Vector3(2.2f, 1.0f, 0.03f), "SignBg");
-        WorldText(menu, s, s.TransformPoint(new Vector3(0.9f, 1.62f, -1.35f)), facingStreet, 32, Color.white, 0.0045f, new Vector2(480, 220));
+        string menu = MenuText(method, info.items);
+        Prim(PrimitiveType.Cube, "MenuBoard", s, new Vector3(0.9f, 1.62f, -1.38f), new Vector3(2.2f, 1.06f, 0.03f), "SignBg");
+        WorldText(menu, s, s.TransformPoint(new Vector3(0.9f, 1.62f, -1.35f)), facingStreet, 10, Color.white, 0.004f, new Vector2(520, 250));   // 基準字小，空行才會真的小；每行大小用 <size> 指定
+    }
+
+    // 菜單：料理方式一行，每道菜「中文 價錢」＋英文小字一組，組和組之間空一小行，3 道塞得進 1.06 m 的板子
+    public const string MenuGap = "<size=8> </size>";
+    public static string MenuText(string method, ShopItem[] items)
+    {
+        string head = method != "" ? $"<size=20><color=#FFB060>{method}</color></size>\n{MenuGap}\n" : "";
+        return head + string.Join($"\n{MenuGap}\n", items.Select(i =>
+            $"<size=24>{i.name}  <color=#FFD24A>${i.price}</color></size>\n<size=16><color=#BBBBBB>{i.En}</color></size>"));
     }
 
     static void BuildGoodsStall(Transform s, StallInfo info)

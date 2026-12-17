@@ -966,10 +966,11 @@ public static partial class MarketBuilder
                 P(PrimitiveType.Cube, bench, new Vector3(bx, 0.22f, 0), new Vector3(0.06f, 0.45f, 0.4f), "Pole");
         }
         // 中間兩排的尾端：一面大看板，提醒轉進另一條街
-        var board = G("TurnSign", plaza, new Vector3(0, 0, zs - 1.2f));
+        var board = G("TurnSign", plaza, new Vector3(0, 0, zs + 0.8f));   // 放到柱子前面，不然中間那排的柱子擋到字
         P(PrimitiveType.Cube, board, new Vector3(0, 1.6f, 0), new Vector3(2.8f, 1.6f, 0.1f), "SignBg");
-        WorldText("← 美食街 Food Street\n老街 Old Street →\n<size=34>逛完一條街，轉進另一條繼續逛！</size>", plaza, board.TransformPoint(new Vector3(0, 1.6f, 0.06f)),
-            Quaternion.identity, 56, new Color(1f, 0.88f, 0.4f), 0.004f, new Vector2(680, 360));
+        // 看板給從廣場（+z）走回來的人看：字要轉 180°，不然是反的；面向 -z 時美食街（-x）在右手邊
+        WorldText("美食街 Food Street →\n← 老街 Old Street\n<size=30>逛完一條街，轉進另一條繼續逛！</size>", plaza, board.TransformPoint(new Vector3(0, 1.6f, 0.06f)),
+            Quaternion.Euler(0, 180, 0), 50, new Color(1f, 0.88f, 0.4f), 0.004f, new Vector2(660, 360));
     }
 
     // 入口廣場：兩條街在起點也打通，中間有導覽看板
