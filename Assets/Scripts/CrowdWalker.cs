@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// 單一路人：沿著一條路線走，走完就離開，換一個新的人進來
+// 單一路人：沿著一條單向路線走，走到終點（大牌樓外）且玩家看不到時才消失，換一個新的人進來
 public class CrowdWalker : MonoBehaviour
 {
     public MarketCrowd crowd;
@@ -9,6 +9,7 @@ public class CrowdWalker : MonoBehaviour
     public float offset = 1f;    // 往行進方向右邊偏多少
 
     int next;
+    public bool Waiting { get; private set; }   // 走到終點、等玩家視線移開
 
     public void Place(int segment, float t)
     {
@@ -41,8 +42,13 @@ public class CrowdWalker : MonoBehaviour
         float step = speed * Time.deltaTime;
         if (to.magnitude <= step)
         {
-            next++;
-            if (next >= route.Length) { crowd.Respawn(this); return; }
+            if (next < route.Length - 1) { next++; return; }
+            // 走到終點：玩家看得到就先站著，等視線移開才消失
+            var animator = GetComponent<Animator>();
+            bool hidden = MarketCrowd.Hidden(transform.position);
+            if (animator) animator.SetBool("Walking", false);
+            Waiting = true;
+            if (hidden) crowd.Respawn(this);
             return;
         }
         transform.position += to.normalized * step;

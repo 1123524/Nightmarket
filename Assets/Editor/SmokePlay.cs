@@ -119,9 +119,34 @@ public static class SmokePlay
                 snap = Positions(); lastSnap = Time.time;
                 break;
         }
+        TrackPops();
         if (soakStart >= 0f) WalkFoodStreet(Time.time - soakStart);
         if (soakStart >= 0f && Time.time - soakStart > 180f) Finish();
         else if (soakStart >= 0f && Time.time - lastSnap >= 60f) StuckCheck();
+    }
+
+    // 影片裡的問題：人物在玩家眼前憑空出現／消失。每一幀記下所有路人和排隊客人，
+    // 新出現或剛消失的那個位置如果在鏡頭看得到的範圍內，就算一次「眼前出現／消失」
+    static System.Collections.Generic.Dictionary<int, Vector3> people = new System.Collections.Generic.Dictionary<int, Vector3>();
+    static int popsInView, popsTotal;
+    static void TrackPops()
+    {
+        var now = new System.Collections.Generic.Dictionary<int, Vector3>();
+        foreach (var w in Object.FindObjectsOfType<CrowdWalker>()) now[w.GetInstanceID()] = w.transform.position;
+        foreach (var c in Object.FindObjectsOfType<QueueCustomer>()) now[c.GetInstanceID()] = c.transform.position;
+        if (people.Count > 0)
+        {
+            foreach (var kv in now) if (!people.ContainsKey(kv.Key)) Pop(kv.Value, "appear");
+            foreach (var kv in people) if (!now.ContainsKey(kv.Key)) Pop(kv.Value, "vanish");
+        }
+        people = now;
+    }
+    static void Pop(Vector3 p, string what)
+    {
+        popsTotal++;
+        if (MarketCrowd.Hidden(p)) return;
+        popsInView++;
+        Debug.Log($"[Smoke] POP IN VIEW: {what} at {p}");
     }
 
     static System.Collections.Generic.Dictionary<CrowdWalker, Vector3> Positions()
@@ -136,7 +161,7 @@ public static class SmokePlay
     {
         int stuck = 0;
         foreach (var kv in snap)
-            if (kv.Key != null && (kv.Key.transform.position - kv.Value).magnitude < 0.2f) stuck++;
+            if (kv.Key != null && !kv.Key.Waiting && (kv.Key.transform.position - kv.Value).magnitude < 0.2f) stuck++;
         Debug.Log($"[Smoke] t={Time.time - soakStart:0} stuck={stuck} customers={Object.FindObjectsOfType<QueueCustomer>().Length} queues=" + string.Join(",", System.Linq.Enumerable.Select(Object.FindObjectsOfType<StallQueueSpot>(), s => s.Queue.Count)));
         if (stuck > 0) errors.Add($"{stuck} crowd walkers stuck");
         snap = Positions(); lastSnap = Time.time;
@@ -175,6 +200,8 @@ public static class SmokePlay
     {
         Debug.Log($"[Smoke] maxBubbles={maxBubbles} barkShot={barkShot}");
         if (maxBubbles > Barker.MaxActive) errors.Add("too many bark bubbles: " + maxBubbles);
+        Debug.Log($"[Smoke] people appear/vanish total={popsTotal} inView={popsInView}");
+        if (popsInView > 0) errors.Add($"{popsInView} people appeared/vanished in view");
         soakStart = -1f;
         Time.timeScale = 1f;
         File.WriteAllText(Path.Combine(dir, "errors.txt"), string.Join("\n\n", errors));

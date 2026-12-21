@@ -1,23 +1,26 @@
 using UnityEngine;
 
-// 排隊的客人：從街上走過來排隊 → 跟著隊伍往前 → 買到後沿著街走掉、消失
+// 排隊的客人：從大牌樓外沿街走來 → 排隊、跟著往前 → 買到後沿同方向走到另一頭的大牌樓外，玩家看不到時才消失
 // （和逛街的路人分開，路人不會被拉去排隊）
 public class QueueCustomer : MonoBehaviour
 {
     public StallQueueSpot spot;
     public int id;
     public float speed = 1.1f;
+    public Vector3[] approach = new Vector3[0];   // 走來排隊的路（最後一點是隊尾那頭的 EntryPoint）
 
     Animator animator;
-    Vector3 exit;
+    Vector3[] leavePath;
+    int step;
     bool leaving;
 
     void Awake() { animator = GetComponent<Animator>(); }
 
-    public void Leave(Vector3 exitPoint)
+    public void Leave()
     {
         leaving = true;
-        exit = exitPoint;
+        leavePath = MarketCrowd.LeavePath(spot);
+        step = 0;
         if (animator) animator.SetTrigger("Happy");
     }
 
@@ -26,9 +29,9 @@ public class QueueCustomer : MonoBehaviour
     bool MoveTo(Vector3 target)
     {
         Vector3 to = target - transform.position; to.y = 0f;
-        float step = speed * Time.deltaTime;
-        if (to.magnitude <= step) { transform.position = new Vector3(target.x, transform.position.y, target.z); return true; }
-        transform.position += to.normalized * step;
+        float d = speed * Time.deltaTime;
+        if (to.magnitude <= d) { transform.position = new Vector3(target.x, transform.position.y, target.z); return true; }
+        transform.position += to.normalized * d;
         Face(to, 0.15f);
         return false;
     }
@@ -39,16 +42,31 @@ public class QueueCustomer : MonoBehaviour
         if (dir.sqrMagnitude > 0.001f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), t);
     }
 
+    // 沿著一串點走；走完回傳 true
+    bool Follow(Vector3[] path)
+    {
+        if (step >= path.Length) return true;
+        if (MoveTo(path[step])) step++;
+        return step >= path.Length;
+    }
+
     void Update()
     {
         if (leaving)
         {
-            SetWalking(true);
-            if (MoveTo(exit)) Destroy(gameObject);
+            if (!Follow(leavePath)) { SetWalking(true); return; }
+            SetWalking(false);   // 到了大牌樓外：玩家還看著就先站著
+            if (MarketCrowd.Hidden(transform.position)) Destroy(gameObject);
             return;
         }
         int p = spot.Queue.PositionOf(id);
-        if (p < 0) { Leave(spot.ExitPoint); return; }   // 被叫號了
+        if (p < 0) { Leave(); return; }   // 被叫號了
+        if (step < approach.Length)        // 還在路上
+        {
+            SetWalking(true);
+            Follow(approach);
+            return;
+        }
         bool arrived = MoveTo(spot.SlotPosition(p));
         SetWalking(!arrived);
         spot.SetArrived(id, arrived);

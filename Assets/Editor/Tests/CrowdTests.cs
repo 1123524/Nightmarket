@@ -37,16 +37,57 @@ public class CrowdTests
             }
     }
 
-    // 從畫面外出現、走到畫面外消失：起點和終點都在入口外或盡頭牌樓外
-    [Test] public void Routes_StartAndEndOffstage()
+    // 起點終點在大牌樓外，但還在地面上（牌樓外 2–3 m 地面就沒了，再遠會走在半空中）
+    static bool OffstageOnGround(Vector3 p) => MarketLayout.IsAtExit(p) && MarketLayout.ClampToWalkable(p) == p;
+
+    [Test] public void Routes_StartAndEndOffstageOnGround()
     {
-        bool Off(Vector3 p) => p.z < MarketLayout.EntranceZ - 3f || p.z > MarketLayout.PlazaEndZ + 3f;
         foreach (var r in MarketCrowd.Routes())
         {
-            Assert.IsTrue(Off(r[0]), "start " + r[0]);
-            Assert.IsTrue(Off(r[r.Length - 1]), "end " + r[r.Length - 1]);
+            Assert.IsTrue(OffstageOnGround(r[0]), "start " + r[0]);
+            Assert.IsTrue(OffstageOnGround(r[r.Length - 1]), "end " + r[r.Length - 1]);
         }
     }
+
+    // 影片裡的問題：排隊客人在攤位旁 9 m 的街上憑空出現、買完走幾步就消失。
+    // 改成從大牌樓外走來排隊，買完沿同方向走到另一頭的大牌樓外
+    [Test] public void QueuePaths_ComeFromAndLeaveToOffstage()
+    {
+        EditorSceneManager.OpenScene(MarketBuilder.ScenePath);
+        var spots = Object.FindObjectsOfType<StallQueueSpot>();
+        Assert.IsNotEmpty(spots);
+        foreach (var spot in spots)
+        {
+            var inPath = MarketCrowd.ApproachPath(spot);
+            var outPath = MarketCrowd.LeavePath(spot);
+            Assert.IsTrue(OffstageOnGround(inPath[0]), spot.name + " approach start " + inPath[0]);
+            Assert.AreEqual(spot.EntryPoint, inPath[inPath.Length - 1], spot.name);
+            Assert.IsTrue(OffstageOnGround(outPath[outPath.Length - 1]), spot.name + " leave end " + outPath[outPath.Length - 1]);
+            // 進來和離開是同一個方向（不會走回頭）
+            float inDir = Mathf.Sign(inPath[inPath.Length - 1].z - inPath[0].z);
+            float outDir = Mathf.Sign(outPath[outPath.Length - 1].z - spot.ExitPoint.z);
+            Assert.AreEqual(inDir, outDir, spot.name);
+            AssertNoTurnBack(inPath);
+            AssertNoTurnBack(new[] { spot.ExitPoint }.Concat(outPath).ToArray());
+        }
+    }
+
+    static void AssertNoTurnBack(Vector3[] r)
+    {
+        for (int i = 1; i < r.Length - 1; i++)
+        {
+            Vector3 a = (r[i] - r[i - 1]).normalized, b = (r[i + 1] - r[i]).normalized;
+            Assert.Greater(Vector3.Dot(a, b), -0.5f, $"turns back at point {i}: {r[i]}");
+        }
+    }
+
+    // 只在玩家看不到的地方出現或消失：在鏡頭後面、畫面外、或 40 m 以外
+    [TestCase(0.5f, 0.5f, 5f, false)]    // 正前方 5 m
+    [TestCase(0.5f, 0.5f, -3f, true)]    // 背後
+    [TestCase(1.3f, 0.5f, 5f, true)]     // 畫面右邊外
+    [TestCase(0.5f, 0.5f, 45f, true)]    // 很遠
+    public void HiddenInViewport(float x, float y, float z, bool expected) =>
+        Assert.AreEqual(expected, MarketCrowd.HiddenInViewport(new Vector3(x, y, z)));
 
     // 換衣服顏色只換衣服，不換皮膚和頭髮
     [TestCase("Ch17_Shirt", true)] [TestCase("Ch08_Hoodie", true)] [TestCase("Ch41_Coat", true)]
