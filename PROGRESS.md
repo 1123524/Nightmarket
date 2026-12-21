@@ -6,7 +6,7 @@
 ## 現況數字
 - 攤位：80（改造前）
 - 程式碼：`Assets/Scripts` + `Assets/Editor` 共 6,827 行（改造前）
-- EditMode 測試：52（另有 `SmokePlay` 跑 Play mode 截圖＋例外檢查、`SignShots` 拍招牌排版）
+- EditMode 測試：66（另有 `SmokePlay` 跑 Play mode 截圖＋例外檢查、`SignShots` 拍招牌排版）
 
 ## 已完成
 - [x] Task 1 備份、git（LFS）、Unity Test Framework
@@ -20,7 +20,7 @@
 - [x] Task 6 場景內 UI（World Space＋射線點擊、Week 13 樣式、包包移到 Esc 選單、背景音樂關閉）
 - [x] Task 5 XRPlayer 取代 PlayerWalker（XR Interaction Setup、射線＋左鍵逛攤、頭部限制在街道內）
 - [x] Task 4 XR 套件：XRI 2.6.4、OpenXR 1.14.3、XR Device Simulator（Build 也會出現）、Input = Both
-- [x] Task 3 Mixamo 真人（5 角色、8 動作、`Mixamo.controller`；逛街路人已拿掉（使用者要求，重複性高）；公仔攤小公仔仍是方塊人）
+- [x] Task 3 Mixamo 真人（14 角色、8 動作、`Mixamo.controller`；老闆用其中 5 個，路人和排隊客人用全部 14 個；公仔攤小公仔仍是方塊人）
 
 ## 未完成
 - [ ] 推上 GitHub、開 PR 合併到 main（要你用 GitHub Desktop 發布 repo）
@@ -37,7 +37,7 @@
 - Mixamo 免費人物種類少，多為歐美長相；只有 5 種人物輪流用
 - FPS 還沒在展示電腦實測（Mac 版能跑，數字待量）
 - 模擬器面板的按鍵名稱會跟著輸入法顯示（注音輸入法時顯示ㄊㄋ…），展示前切成英文輸入法
-- 路人和排隊客人都已拿掉（使用者要求）；熱門攤位是看不見的隊伍（2–4 人），點餐時顯示前面人數。恢復：`MarketBuilder.ShowCrowd = true`
+- 路人 24 人＋熱門攤位排隊客人（12/21 加回）：單向路線（入口外 ↔ 盡頭牌樓外，不折返），身高統一到 1.8 m 再隨機 ±8%，七成路人隨機換衣服顏色（只換衣服部位）。人物仍只有 14 種，部分是奇幻造型（Arissa、Vampire、Vanguard、Ch24 忍者、Ch43 摔角手），使用者決定照用
 - 程式碼行數（Scripts＋Editor）：7985
 
 ## 下次接續（2026-12-13 暫停）

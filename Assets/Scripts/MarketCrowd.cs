@@ -1,6 +1,8 @@
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
-// 逛夜市的人潮：從入口、出口、盡頭廣場三個地方湧進來，沿著兩條街走，再從某個出口離開
+// 逛夜市的人潮：從入口外或盡頭牌樓外出現，沿一條街單向走到另一頭消失，再從起點換一個人進來
 public class MarketCrowd : MonoBehaviour
 {
     public GameObject[] characterModels;
@@ -29,8 +31,9 @@ public class MarketCrowd : MonoBehaviour
     {
         int id = ++nextCustomerId;
         if (!spot.Queue.TryJoin(id)) return;
-        var go = Instantiate(characterModels[Random.Range(0, characterModels.Length)]);
-        go.transform.localScale = Vector3.one * characterScale * Random.Range(0.92f, 1.08f);
+        var model = characterModels[Random.Range(0, characterModels.Length)];
+        var go = Instantiate(model);
+        CrowdLook.Apply(model, go);
         var animator = go.GetComponent<Animator>() ?? go.AddComponent<Animator>();
         animator.runtimeAnimatorController = controller;
         animator.applyRootMotion = false;
@@ -42,28 +45,30 @@ public class MarketCrowd : MonoBehaviour
         go.transform.rotation = Quaternion.LookRotation(spot.SlotPosition(0) - spot.EntryPoint);
     }
 
-    void Start()
+    // 單向路線：從入口外或盡頭牌樓外出現，沿一條街走到底，走出畫面就消失，不會折回來
+    public static Vector3[][] Routes()
     {
         float plazaMid = MarketLayout.PlazaStartZ + MarketLayout.PlazaDepth / 2f;
-        var front = new Vector3(0, 0, MarketLayout.EntranceZ - 5f);   // 入口廣場外
-        var frontMid = new Vector3(0, 0, -6f);                        // 入口廣場中間
-        var aIn = new Vector3(MarketLayout.StreetAX, 0, -4f);
-        var bOut = new Vector3(MarketLayout.StreetBX, 0, -4f);
-        var aTop = new Vector3(MarketLayout.StreetAX, 0, plazaMid);
-        var bTop = new Vector3(MarketLayout.StreetBX, 0, plazaMid);
-        var mid = new Vector3(0, 0, plazaMid);
-        var gate = new Vector3(0, 0, MarketLayout.PlazaEndZ + 6f);
-
-        routes = new[]
+        float frontZ = MarketLayout.EntranceZ - 5f, gateZ = MarketLayout.PlazaEndZ + 6f;
+        var routes = new List<Vector3[]>();
+        foreach (float x in new[] { MarketLayout.StreetAX, MarketLayout.StreetBX })
         {
-            new[] { front, frontMid, aIn, aTop, bTop, bOut, frontMid, front },   // 入口 → 美食街 → 廣場 → 老街 → 回入口
-            new[] { front, frontMid, aIn, aTop, mid, gate },                      // 入口 → 美食街 → 從盡頭廣場離開
-            new[] { gate, mid, bTop, bOut, frontMid, front },                     // 從盡頭廣場進來 → 老街 → 從入口離開
-            new[] { gate, mid, aTop, aIn, frontMid, front },                      // 從盡頭廣場進來 → 美食街
-            new[] { front, frontMid, bOut, bTop, aTop, aIn, frontMid, front },    // 反方向逛一圈
-            new[] { front, frontMid, aIn, frontMid, bOut, bTop, mid, gate },      // 在入口廣場晃一下再逛老街
-        };
+            var up = new[]
+            {
+                new Vector3(x * 0.4f, 0, frontZ),        // 入口外
+                new Vector3(x, 0, -4f),                  // 進街口
+                new Vector3(x, 0, plazaMid),             // 街尾廣場
+                new Vector3(x * 0.4f, 0, gateZ),         // 盡頭牌樓外
+            };
+            routes.Add(up);
+            routes.Add(up.Reverse().ToArray());
+        }
+        return routes.ToArray();
+    }
 
+    void Start()
+    {
+        routes = Routes();
         for (int i = 0; i < count; i++) Spawn(true);
 
         // 熱門攤位開場就有 2–3 人在排
@@ -74,8 +79,9 @@ public class MarketCrowd : MonoBehaviour
 
     CrowdWalker Spawn(bool anywhere)
     {
-        var go = Instantiate(characterModels[Random.Range(0, characterModels.Length)]);
-        go.transform.localScale = Vector3.one * characterScale * Random.Range(0.92f, 1.08f);
+        var model = characterModels[Random.Range(0, characterModels.Length)];
+        var go = Instantiate(model);
+        CrowdLook.Apply(model, go);
         var animator = go.GetComponent<Animator>();
         if (animator == null) animator = go.AddComponent<Animator>();
         animator.runtimeAnimatorController = controller;

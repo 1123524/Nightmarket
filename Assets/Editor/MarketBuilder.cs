@@ -77,11 +77,12 @@ public static partial class MarketBuilder
         game.unlitMaterial = UnlitMat();
         gameGo.AddComponent<MarketUI>().panelSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");   // Week 13 的圓角
 
-        // 使用者要求：不要路人、也不要排隊客人（人物重複性太高）。要恢復把 ShowCrowd 改成 true
+        // 路人和排隊客人用資料夾裡全部的 Mixamo 人物（老闆只用 Characters 那幾個）
         if (ShowCrowd)
         {
             var crowd = new GameObject("Crowd").AddComponent<MarketCrowd>();
-            crowd.characterModels = characterModels;
+            crowd.characterModels = System.IO.Directory.GetFiles(CharDir, "Char_*.fbx").OrderBy(p => p)
+                .Select(p => AssetDatabase.LoadAssetAtPath<GameObject>(p.Replace('\\', '/'))).ToArray();
             crowd.controller = controller;
             crowd.count = CrowdCount;
         }
@@ -712,9 +713,9 @@ public static partial class MarketBuilder
 
     // ---------- 入口導覽員（Week 13：UI & Dialogue System with NPC）----------
 
-    // 逛街路人數量。使用者要求拿掉（人物種類少、重複性高）；要恢復改回 24
-    public const int CrowdCount = 0;
-    public const bool ShowCrowd = false;   // false：不產生路人和排隊客人，熱門攤位改用看不見的隊伍
+    // 逛街路人。12/13 曾拿掉（人物只有 5 種、會折返）；12/21 加到 14 種人物、改單向路線後加回來
+    public const int CrowdCount = 24;
+    public const bool ShowCrowd = true;   // false：不產生路人和排隊客人，熱門攤位改用看不見的隊伍
 
     const string GuideCharacter = "Ch06";   // 想換人改這裡（Ch02 / Ch06 / Ch08 / Ch38 / Peasant）
 
