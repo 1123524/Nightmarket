@@ -1,11 +1,14 @@
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation;
+using UnityEngine.InputSystem;
 
 // XR 版的玩家：取代原本的 PlayerWalker。
 // 移動交給 XRI 的 Locomotion（搖桿）與 XR Device Simulator（WASD 平移頭部）；
 // 這裡負責：不讓頭走出夜市、找出射線指到的攤位、商店/小遊戲時把頭固定住、腳步聲。
 [RequireComponent(typeof(XROrigin))]
+[DefaultExecutionOrder(-100)]   // 要在 ContinuousMoveProvider 讀搖桿之前決定這一幀能不能動
 public class XRPlayer : MonoBehaviour
 {
     public float interactDistance = 4f;
@@ -100,6 +103,27 @@ public class XRPlayer : MonoBehaviour
     void Start()
     {
         lastHead = head.position;
+        simulator = FindObjectOfType<XRDeviceSimulator>();
+    }
+
+    // 模擬器：Shift/空白鍵 + WASD 是推手把搖桿（比單按 W 快）。先放開 Shift 時模擬器不再更新搖桿，
+    // 搖桿會卡在最後的方向，人一直往前衝。所以只有「正在操作手把、而且 WASD 真的按著」才讓搖桿生效。
+    // 真的頭盔（沒有模擬器）照常用搖桿。
+    public static bool StickMoveAllowed(bool simulator, bool manipulatingController, bool moveKeyHeld) =>
+        !simulator || (manipulatingController && moveKeyHeld);
+
+    XRDeviceSimulator simulator;
+
+    void Update()
+    {
+        if (simulator == null && Time.time < 5f) simulator = FindObjectOfType<XRDeviceSimulator>();   // 模擬器可能比 Start 晚生出來
+        var kb = Keyboard.current;
+        bool keys = kb != null && (kb.wKey.isPressed || kb.aKey.isPressed || kb.sKey.isPressed || kb.dKey.isPressed);
+        bool sim = simulator != null && simulator.isActiveAndEnabled;
+        bool hand = sim && (simulator.manipulatingLeftController || simulator.manipulatingRightController);
+        bool allowed = StickMoveAllowed(sim, hand, keys);
+        foreach (var p in providers)
+            if (p is ActionBasedContinuousMoveProvider) p.enabled = !locked && allowed;
     }
 
     // 開關移動：關掉時把頭固定在目前位置（模擬器的 WASD 會直接移動頭，不經過 Locomotion）

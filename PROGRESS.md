@@ -6,7 +6,7 @@
 ## 現況數字
 - 攤位：80（改造前）
 - 程式碼：`Assets/Scripts` + `Assets/Editor` 共 6,827 行（改造前）
-- EditMode 測試：83（另有 `SmokePlay` 跑 Play mode 截圖＋例外檢查、`SignShots` 拍招牌排版）
+- EditMode 測試：87（另有 `SmokePlay` 跑 Play mode 截圖＋例外檢查、`SignShots` 拍招牌排版）
 
 ## 已完成
 - [x] Task 1 備份、git（LFS）、Unity Test Framework
@@ -45,3 +45,4 @@
 - 待使用者：玩完整一輪 Mac 版回報問題；GitHub Desktop 發布 repo、加組員；決定展示電腦（Windows 要裝 Windows Build Support）；決定要不要 360 實景
 - 已知小問題（未修）：直直往下看時開攤位，面板可能出現在背後；README 沒列模擬器其他按鍵（V 會重置裝置）
 - 選單鍵是 M（Esc 被模擬器佔用）
+- 12/21 修：模擬器 Shift/空白鍵＋W（推手把搖桿，2.4 m/s）若先放開 Shift，模擬器不再更新搖桿、卡在往前推，人一直衝。`XRPlayer.StickMoveAllowed`：有模擬器時只在「正在操作手把且 WASD 按著」才讓搖桿移動生效；真頭盔不受影響。
