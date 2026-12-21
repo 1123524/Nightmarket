@@ -13,6 +13,7 @@ public class XRPlayer : MonoBehaviour
 {
     public float interactDistance = 4f;
     public float moveSpeed = 2.4f;   // 使用者覺得 1.4（正常走路）太慢
+    public const float WalkSpeed = 2.4f, SprintSpeed = 4f;   // 模擬器 WASD：走路／按住 Shift 加速（m/s）
     public float snapTurnAmount = 45f;
 
     XROrigin origin;
@@ -114,6 +115,10 @@ public class XRPlayer : MonoBehaviour
 
     XRDeviceSimulator simulator;
 
+    // 模擬器 WASD 的速度 = 0.2（預設每軸速度）× 倍率。Shift 已從模擬器的「操作左手把」拿掉，改當加速鍵，
+    // 這樣加速時仍是一般走路模式，右鍵＋滑鼠照樣轉頭
+    public static float KeyboardMultiplier(bool sprint) => (sprint ? SprintSpeed : WalkSpeed) / 0.2f;
+
     void Update()
     {
         if (simulator == null && Time.time < 5f) simulator = FindObjectOfType<XRDeviceSimulator>();   // 模擬器可能比 Start 晚生出來
@@ -122,6 +127,11 @@ public class XRPlayer : MonoBehaviour
         bool sim = simulator != null && simulator.isActiveAndEnabled;
         bool hand = sim && (simulator.manipulatingLeftController || simulator.manipulatingRightController);
         bool allowed = StickMoveAllowed(sim, hand, keys);
+        if (sim)
+        {
+            simulator.keyboardXTranslateSpeed = simulator.keyboardZTranslateSpeed = 0.2f;
+            simulator.keyboardBodyTranslateMultiplier = KeyboardMultiplier(kb != null && kb.leftShiftKey.isPressed);
+        }
         foreach (var p in providers)
             if (p is ActionBasedContinuousMoveProvider) p.enabled = !locked && allowed;
     }

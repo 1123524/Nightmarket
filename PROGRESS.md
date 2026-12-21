@@ -46,3 +46,4 @@
 - 已知小問題（未修）：直直往下看時開攤位，面板可能出現在背後；README 沒列模擬器其他按鍵（V 會重置裝置）
 - 選單鍵是 M（Esc 被模擬器佔用）
 - 12/21 修：模擬器 Shift/空白鍵＋W（推手把搖桿，2.4 m/s）若先放開 Shift，模擬器不再更新搖桿、卡在往前推，人一直衝。`XRPlayer.StickMoveAllowed`：有模擬器時只在「正在操作手把且 WASD 按著」才讓搖桿移動生效；真頭盔不受影響。
+- 12/21 改：Shift 從模擬器「操作左手把」拿掉（`XR Device Simulator Controls.inputactions`），改成加速；之前按 Shift 時滑鼠變成動手把、沒辦法邊跑邊轉頭。單按 W 原本只有 0.2×5 = 1 m/s（moveSpeed 2.4 只作用在搖桿），現在走路 2.4、Shift 4 m/s（`XRPlayer.KeyboardMultiplier`）。按住操作左手把改成左 Alt（Mac 的 Option；模擬器說明面板要讀這個鍵，不能空著），或用 T 鍵／Tab 切換。

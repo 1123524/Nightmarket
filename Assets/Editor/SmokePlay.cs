@@ -197,13 +197,16 @@ public static class SmokePlay
             foreach (var kv in people) if (!now.ContainsKey(kv.Key)) Pop(kv.Value, "vanish");
         }
         people = now;
+        lastTrackFrame = Time.frameCount;
     }
+    static int lastTrackFrame;
     static void Pop(Vector3 p, string what)
     {
         popsTotal++;
         if (MarketCrowd.Hidden(p)) return;
         popsInView++;
-        Debug.Log($"[Smoke] POP IN VIEW: {what} at {p}");
+        var vp = Camera.main.WorldToViewportPoint(p + Vector3.up * 1.2f);
+        Debug.Log($"[Smoke] POP IN VIEW: {what} at {p} vp={vp} framesSinceLastTrack={Time.frameCount - lastTrackFrame} cam={Camera.main.transform.position}");
     }
 
     static System.Collections.Generic.Dictionary<CrowdWalker, Vector3> Positions()

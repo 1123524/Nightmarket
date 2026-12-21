@@ -134,7 +134,7 @@ public class MarketUI : MonoBehaviour
         // 操作提示放上方中間（錢包和戰利品之間），放下面會被手把擋住
         var help = Label(hud.transform, 24, TextAnchor.UpperCenter, new Color(1f, 1f, 1f, 0.8f));
         Place(help.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(900, 80));
-        help.text = "Tab 切換到手　按住右鍵 轉頭　WASD 走路\n左鍵 點攤位／按鈕　M 選單（包包）";
+        help.text = "Tab 切換到手　按住右鍵 轉頭　WASD 走路（Shift 加速）\n左鍵 點攤位／按鈕　M 選單（包包）";
 
         toastText = Label(root, 44, TextAnchor.MiddleCenter, Gold);
         Place(toastText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -230), new Vector2(1600, 70));   // 上方，不擋面板按鈕
@@ -181,7 +181,7 @@ public class MarketUI : MonoBehaviour
 
         var help = Label(t, 30, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.8f));
         Place(help.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -380), new Vector2(1800, 130));
-        help.text = "怎麼玩：①按 Tab 切換到手，才會出現射線　②按住右鍵轉頭、WASD 走路\n③射線指著攤位或按鈕，按左鍵　④錢花光或走到出口按「回家結算」，M 開選單";
+        help.text = "怎麼玩：①按 Tab 切換到手，才會出現射線　②按住右鍵轉頭、WASD 走路、按住 Shift 加速\n③射線指著攤位或按鈕，按左鍵　④錢花光或走到出口按「回家結算」，M 開選單";
         RefreshBudget();
     }
 
