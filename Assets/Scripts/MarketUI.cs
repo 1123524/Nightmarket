@@ -264,6 +264,7 @@ public class MarketUI : MonoBehaviour
         var imgGo = new GameObject("Photo", typeof(RectTransform));
         imgGo.transform.SetParent(frame.transform, false);
         introImage = imgGo.AddComponent<RawImage>();
+        introImage.material = UIOverlay.Material;
         introImage.raycastTarget = false;
         introFitter = imgGo.AddComponent<AspectRatioFitter>();
         introFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
@@ -537,6 +538,7 @@ public class MarketUI : MonoBehaviour
         var go = new GameObject("Panel", typeof(RectTransform));
         go.transform.SetParent(parent, false);
         var img = go.AddComponent<Image>();
+        img.material = UIOverlay.Material;
         img.color = color;
         img.raycastTarget = false;   // 只有按鈕擋射線，不然 HUD 會擋住攤位
         return img;
@@ -554,6 +556,7 @@ public class MarketUI : MonoBehaviour
         var go = new GameObject("Text", typeof(RectTransform));
         go.transform.SetParent(parent, false);
         var t = go.AddComponent<Text>();
+        t.material = UIOverlay.Material;
         t.font = font;
         t.fontSize = size;
         t.alignment = anchor;

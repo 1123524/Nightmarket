@@ -204,6 +204,9 @@ public static class SmokePlay
     {
         popsTotal++;
         if (MarketCrowd.Hidden(p)) return;
+        // 剛好在 40 m 隱藏距離邊緣：上一幀 39.9 m、消失那幀超過 40 m，遠到看不出來，不算
+        var cvp = Camera.main.WorldToViewportPoint(p + Vector3.up * 1.2f);
+        if (cvp.z > MarketCrowd.HideDistance - 1f) return;
         popsInView++;
         var vp = Camera.main.WorldToViewportPoint(p + Vector3.up * 1.2f);
         Debug.Log($"[Smoke] POP IN VIEW: {what} at {p} vp={vp} framesSinceLastTrack={Time.frameCount - lastTrackFrame} cam={Camera.main.transform.position}");
@@ -260,6 +263,16 @@ public static class SmokePlay
     {
         Debug.Log($"[Smoke] maxBubbles={maxBubbles} barkShot={barkShot}");
         if (maxBubbles > Barker.MaxActive) errors.Add("too many bark bubbles: " + maxBubbles);
+        // 選單和 HUD 的每個元件都要畫在場景物件上面（不然會被攤位道具擋住）
+        int notOverlay = 0, uiTotal = 0;
+        foreach (var g in Resources.FindObjectsOfTypeAll<UnityEngine.UI.Graphic>())
+        {
+            var c = g.canvas; if (c == null || c.rootCanvas.name != "UI Canvas" && c.rootCanvas.name != "HUD Canvas") continue;
+            uiTotal++;
+            if (g.material != UIOverlay.Material) { notOverlay++; if (notOverlay <= 3) Debug.Log($"[Smoke] UI not overlay: {g.name} under {g.transform.parent?.name}"); }
+        }
+        Debug.Log($"[Smoke] UI graphics={uiTotal} notOverlay={notOverlay}");
+        if (notOverlay > 0) errors.Add($"{notOverlay} UI graphics can be hidden by world objects");
         Debug.Log($"[Smoke] people appear/vanish total={popsTotal} inView={popsInView}");
         Debug.Log($"[Smoke] overlapping pairs (<0.4 m) total={overlapPairs} over {overlapSamples} samples: " + string.Join(", ", System.Linq.Enumerable.Select(overlapKinds, kv => kv.Key + "=" + kv.Value)));
         int n = System.Linq.Enumerable.Sum(queueHist);
