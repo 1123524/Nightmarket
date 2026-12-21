@@ -129,8 +129,26 @@ public static class SmokePlay
     // 新出現或剛消失的那個位置如果在鏡頭看得到的範圍內，就算一次「眼前出現／消失」
     static System.Collections.Generic.Dictionary<int, Vector3> people = new System.Collections.Generic.Dictionary<int, Vector3>();
     static int popsInView, popsTotal;
+    // 走路動畫的身體有沒有「往前滑一步再跳回來」：量臀部相對人物位置的前後偏移範圍
+    static CrowdWalker sampled; static float hipMin = 99f, hipMax = -99f, hipYMin = 99f, hipYMax = -99f, sampledTime;
+    static void SampleHips()
+    {
+        bool Visible(CrowdWalker w) => !w.Waiting && System.Linq.Enumerable.Any(w.GetComponentsInChildren<Renderer>(), r => r.isVisible);
+        if (sampled == null || !Visible(sampled))
+        {
+            foreach (var w in Object.FindObjectsOfType<CrowdWalker>()) if (Visible(w)) { sampled = w; break; }
+            if (sampled == null || !Visible(sampled)) return;
+        }
+        var hips = sampled.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Hips);
+        var local = sampled.transform.InverseTransformPoint(hips.position) * sampled.transform.lossyScale.z;
+        hipMin = Mathf.Min(hipMin, local.z); hipMax = Mathf.Max(hipMax, local.z);
+        hipYMin = Mathf.Min(hipYMin, local.y); hipYMax = Mathf.Max(hipYMax, local.y);
+        sampledTime += Time.unscaledDeltaTime;
+    }
+
     static void TrackPops()
     {
+        SampleHips();
         var now = new System.Collections.Generic.Dictionary<int, Vector3>();
         foreach (var w in Object.FindObjectsOfType<CrowdWalker>()) now[w.GetInstanceID()] = w.transform.position;
         foreach (var c in Object.FindObjectsOfType<QueueCustomer>()) now[c.GetInstanceID()] = c.transform.position;
@@ -201,6 +219,8 @@ public static class SmokePlay
         Debug.Log($"[Smoke] maxBubbles={maxBubbles} barkShot={barkShot}");
         if (maxBubbles > Barker.MaxActive) errors.Add("too many bark bubbles: " + maxBubbles);
         Debug.Log($"[Smoke] people appear/vanish total={popsTotal} inView={popsInView}");
+        Debug.Log($"[Smoke] walker hips forward range={hipMax - hipMin:0.00} m, up-down range={hipYMax - hipYMin:0.00} m, sampled {sampledTime:0}s");
+        if (hipMax - hipMin > 0.4f) errors.Add($"walk animation drifts {hipMax - hipMin:0.00} m and snaps back");
         if (popsInView > 0) errors.Add($"{popsInView} people appeared/vanished in view");
         soakStart = -1f;
         Time.timeScale = 1f;

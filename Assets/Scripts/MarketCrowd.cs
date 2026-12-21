@@ -15,6 +15,8 @@ public class MarketCrowd : MonoBehaviour
     float queueTimer;
     int nextCustomerId;
     int pendingWalkers;
+    float spawnTimer;
+    public const float SpawnGap = 0.8f;
 
     public const int MinQueue = 2, MaxQueue = 4;   // 熱門攤位隊伍維持在 2–4 人
     public const float CustomerInterval = 3f;      // 太少人時，每 3 秒派一位新客人走過來
@@ -100,13 +102,13 @@ public class MarketCrowd : MonoBehaviour
 
     void Update()
     {
-        // 走掉的路人：等到某條路線的起點在玩家視線外，再從那裡補一個新的人
-        for (int tries = 0; pendingWalkers > 0 && tries < routes.Length; tries++)
+        // 走掉的路人：等到某條路線的起點在玩家視線外，再從那裡補一個新的人。
+        // 一次只補一個、間隔 0.8 秒，不然玩家看著起點太久，之後會一整群同時冒出來
+        spawnTimer -= Time.deltaTime;
+        if (pendingWalkers > 0 && spawnTimer <= 0f)
         {
             var route = routes[Random.Range(0, routes.Length)];
-            if (!Hidden(route[0])) continue;
-            Spawn(route, false);
-            pendingWalkers--;
+            if (Hidden(route[0]) && Spawn(route, false)) { pendingWalkers--; spawnTimer = SpawnGap; }
         }
 
         queueTimer -= Time.deltaTime;
@@ -155,7 +157,8 @@ public class MarketCrowd : MonoBehaviour
                 SpawnCustomer(spot, true);
     }
 
-    void Spawn(Vector3[] route, bool anywhere)
+    // 回傳 false：實際出現的位置（靠右偏移後）會被玩家看到，取消這次
+    bool Spawn(Vector3[] route, bool anywhere)
     {
         var go = NewPerson();
         var animator = go.GetComponent<Animator>();
@@ -169,6 +172,8 @@ public class MarketCrowd : MonoBehaviour
         animator.speed = w.speed / 1.1f;
         // 開場時散在路線中段（不放在起點終點，免得一開始就有人站在牌樓外等）
         w.Place(anywhere ? Random.Range(1, w.route.Length - 2) : 0, anywhere ? Random.value : 0f);
+        if (!anywhere && !Hidden(go.transform.position)) { DestroyImmediate(go); return false; }
+        return true;
     }
 
     public void Respawn(CrowdWalker w)

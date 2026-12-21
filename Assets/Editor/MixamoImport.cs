@@ -13,6 +13,9 @@ public class MixamoImport : AssetPostprocessor
 
     static readonly string[] Looping = { "Walking", "Idle", "LookAround", "SadIdle", "Sitting", "Talking" };
 
+    // 改了匯入設定就加 1，Unity（包括組員的電腦）會自動重新匯入這些檔案
+    public override uint GetVersion() => 2;
+
     void OnPreprocessModel()
     {
         if (!assetPath.StartsWith(Root)) return;
@@ -33,7 +36,9 @@ public class MixamoImport : AssetPostprocessor
         foreach (var c in clips)
         {
             c.loopTime = loop;
-            if (name == "Walking") c.lockRootPositionXZ = true;
+            // 不能 Bake Into Pose：Mixamo 走路不是原地版，烘進姿勢後身體每輪往前滑 1.45 m 再跳回來
+            // （人物看起來「走一下就不見、又回到原處」）。留在 root motion，applyRootMotion=false 時直接丟掉
+            c.lockRootPositionXZ = false;
         }
         imp.clipAnimations = clips;
     }
