@@ -38,7 +38,7 @@ public class MarketGame : MonoBehaviour
     public float PrepProgress { get; private set; }
     public bool IsPreparing => Preparing != null;
     public float PrepTotal { get; private set; }      // 排隊＋現做的總秒數
-    public float QueueWait { get; private set; }      // 其中排隊的秒數（點餐當下前面有幾人 × 2.5 秒）
+    public float QueueWait { get; private set; }      // 其中排隊的秒數（點餐當下隊伍裡有幾人 × 8 秒）
     public int QueueAhead => Mathf.CeilToInt(Mathf.Max(0f, QueueWait - PrepProgress * PrepTotal) / StallQueue.SecondsPerCustomer);   // 前面還有幾位
 
     // 買完後顯示的簡介卡（它長怎樣、怎麼做）

@@ -8,6 +8,7 @@ public class StallQueueSpot : MonoBehaviour
     public static readonly List<StallQueueSpot> All = new List<StallQueueSpot>();
 
     public StallQueue Queue { get; private set; } = new StallQueue(Capacity);
+    public int Approaching;      // 已經派出來、還在路上走向隊尾的客人（不算進隊伍，但派人時要算，免得派太多）
     public bool invisibleLine;   // 不放排隊客人模型：隊伍只存在數字裡（玩家點餐一樣要等前面的人）
     int nextVirtualId = 1000000;
     readonly HashSet<int> arrived = new HashSet<int>();

@@ -1,7 +1,7 @@
 using UnityEngine;
 
-// 排隊的客人：從大牌樓外沿街走來 → 排隊、跟著往前 → 買到後沿同方向走到另一頭的大牌樓外，玩家看不到時才消失
-// （和逛街的路人分開，路人不會被拉去排隊）
+// 排隊的客人：從大牌樓外沿街走來 → 走到隊尾才加入隊伍、跟著往前 → 買到後沿同方向走到另一頭的大牌樓外，玩家看不到時才消失
+// （還在路上的不算進隊伍，玩家點餐時「前面還有 N 位」才會跟眼前看到的一樣；和逛街的路人分開）
 public class QueueCustomer : MonoBehaviour
 {
     public StallQueueSpot spot;
@@ -13,6 +13,27 @@ public class QueueCustomer : MonoBehaviour
     Vector3[] leavePath;
     int step;
     bool leaving;
+    bool joined;      // 已經在隊伍裡
+    bool onTheWay;    // 還在路上（算在 spot.Approaching 裡）
+
+    // approach 是空的：開場就排好，直接加入隊伍；否則先走過來，到隊尾才加入。回傳 false：隊伍滿了
+    public bool Begin(StallQueueSpot spot, int id, Vector3[] approach)
+    {
+        this.spot = spot;
+        this.id = id;
+        this.approach = approach;
+        if (approach.Length == 0) return joined = spot.Queue.TryJoin(id);
+        onTheWay = true;
+        spot.Approaching++;
+        return true;
+    }
+
+    void Arrive()
+    {
+        if (!onTheWay) return;
+        onTheWay = false;
+        spot.Approaching--;
+    }
 
     void Awake() { animator = GetComponent<Animator>(); }
 
@@ -59,14 +80,16 @@ public class QueueCustomer : MonoBehaviour
             if (MarketCrowd.Hidden(transform.position)) Destroy(gameObject);
             return;
         }
-        int p = spot.Queue.PositionOf(id);
-        if (p < 0) { Leave(); return; }   // 被叫號了
-        if (step < approach.Length)        // 還在路上
+        if (!joined)   // 還在路上：走到隊尾才加入（隊伍剛好滿了就直接走過去）
         {
             SetWalking(true);
-            Follow(approach);
-            return;
+            if (!Follow(approach)) return;
+            Arrive();
+            joined = spot.Queue.TryJoin(id);
+            if (!joined) { Leave(); return; }
         }
+        int p = spot.Queue.PositionOf(id);
+        if (p < 0) { Leave(); return; }   // 被叫號了
         bool arrived = MoveTo(spot.SlotPosition(p));
         SetWalking(!arrived);
         spot.SetArrived(id, arrived);
@@ -76,6 +99,9 @@ public class QueueCustomer : MonoBehaviour
 
     void OnDestroy()
     {
-        if (spot != null) { spot.Queue.Leave(id); spot.SetArrived(id, false); }
+        if (spot == null) return;
+        Arrive();
+        spot.Queue.Leave(id);
+        spot.SetArrived(id, false);
     }
 }

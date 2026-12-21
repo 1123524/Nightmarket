@@ -146,12 +146,23 @@ public static class SmokePlay
         sampledTime += Time.unscaledDeltaTime;
     }
 
+    // 每秒記一次熱門攤位隊伍人數（只算真的排在隊伍裡的）
+    static int[] queueHist = new int[8]; static float nextQueueSample;
+    static void SampleQueues()
+    {
+        if (soakStart < 0f || Time.time < nextQueueSample) return;
+        nextQueueSample = Time.time + 1f;
+        foreach (var sp in Object.FindObjectsOfType<StallQueueSpot>()) queueHist[Mathf.Min(sp.Queue.Count, 7)]++;
+    }
+
     static void TrackPops()
     {
         SampleHips();
+        SampleQueues();
         var now = new System.Collections.Generic.Dictionary<int, Vector3>();
-        foreach (var w in Object.FindObjectsOfType<CrowdWalker>()) now[w.GetInstanceID()] = w.transform.position;
-        foreach (var c in Object.FindObjectsOfType<QueueCustomer>()) now[c.GetInstanceID()] = c.transform.position;
+        // 用人物本身（GameObject）當 key：路人轉去排隊時是同一個人換了腳本，不算出現／消失
+        foreach (var w in Object.FindObjectsOfType<CrowdWalker>()) now[w.gameObject.GetInstanceID()] = w.transform.position;
+        foreach (var c in Object.FindObjectsOfType<QueueCustomer>()) now[c.gameObject.GetInstanceID()] = c.transform.position;
         if (people.Count > 0)
         {
             foreach (var kv in now) if (!people.ContainsKey(kv.Key)) Pop(kv.Value, "appear");
@@ -180,7 +191,7 @@ public static class SmokePlay
         int stuck = 0;
         foreach (var kv in snap)
             if (kv.Key != null && !kv.Key.Waiting && (kv.Key.transform.position - kv.Value).magnitude < 0.2f) stuck++;
-        Debug.Log($"[Smoke] t={Time.time - soakStart:0} stuck={stuck} customers={Object.FindObjectsOfType<QueueCustomer>().Length} queues=" + string.Join(",", System.Linq.Enumerable.Select(Object.FindObjectsOfType<StallQueueSpot>(), s => s.Queue.Count)));
+        Debug.Log($"[Smoke] t={Time.time - soakStart:0} approaching=" + string.Join(",", System.Linq.Enumerable.Select(Object.FindObjectsOfType<StallQueueSpot>(), s => s.Approaching)) + $" recruited={MarketCrowd.Recruited} fromGate={MarketCrowd.SentFromGate} noCandidate={MarketCrowd.NoCandidate} stuck={stuck} customers={Object.FindObjectsOfType<QueueCustomer>().Length} queues=" + string.Join(",", System.Linq.Enumerable.Select(Object.FindObjectsOfType<StallQueueSpot>(), s => s.Queue.Count)));
         if (stuck > 0) errors.Add($"{stuck} crowd walkers stuck");
         snap = Positions(); lastSnap = Time.time;
     }
@@ -219,6 +230,8 @@ public static class SmokePlay
         Debug.Log($"[Smoke] maxBubbles={maxBubbles} barkShot={barkShot}");
         if (maxBubbles > Barker.MaxActive) errors.Add("too many bark bubbles: " + maxBubbles);
         Debug.Log($"[Smoke] people appear/vanish total={popsTotal} inView={popsInView}");
+        int n = System.Linq.Enumerable.Sum(queueHist);
+        Debug.Log("[Smoke] queue length share (0..7): " + string.Join(" ", System.Linq.Enumerable.Select(queueHist, h => $"{100f * h / Mathf.Max(1, n):0}%")) + $" samples={n}");
         Debug.Log($"[Smoke] walker hips forward range={hipMax - hipMin:0.00} m, up-down range={hipYMax - hipYMin:0.00} m, sampled {sampledTime:0}s");
         if (hipMax - hipMin > 0.4f) errors.Add($"walk animation drifts {hipMax - hipMin:0.00} m and snaps back");
         if (popsInView > 0) errors.Add($"{popsInView} people appeared/vanished in view");

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 // 熱門攤位的排隊隊伍（純邏輯）：每 SecondsPerCustomer 秒做完一位，第一位離開
 public class StallQueue
 {
-    public const float SecondsPerCustomer = 2.5f;
+    public const float SecondsPerCustomer = 8f;   // 原本 2.5 秒：客人要走過來，做太快隊伍會排空（使用者選方案 A）
 
     readonly int capacity;
     readonly List<int> ids = new List<int>();

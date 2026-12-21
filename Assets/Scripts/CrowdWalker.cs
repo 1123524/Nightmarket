@@ -10,6 +10,10 @@ public class CrowdWalker : MonoBehaviour
 
     int next;
     public bool Waiting { get; private set; }   // 走到終點、等玩家視線移開
+    public Vector3 Direction                     // 目前往哪走（水平）
+    {
+        get { var d = Point(Mathf.Min(next, route.Length - 1), next - 1) - transform.position; d.y = 0f; return d.normalized; }
+    }
 
     public void Place(int segment, float t)
     {

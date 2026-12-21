@@ -15,11 +15,13 @@ public class MarketCrowd : MonoBehaviour
     float queueTimer;
     int nextCustomerId;
     int pendingWalkers;
+    public static int Recruited, SentFromGate, NoCandidate;   // 統計（SmokePlay 用）
     float spawnTimer;
     public const float SpawnGap = 0.8f;
 
     public const int MinQueue = 2, MaxQueue = 4;   // 熱門攤位隊伍維持在 2–4 人
-    public const float CustomerInterval = 3f;      // 太少人時，每 3 秒派一位新客人走過來
+    public const float CustomerInterval = 1.5f;    // 隊伍不夠人時，每 1.5 秒找一位客人（要比每位 8 秒的做菜速度快）
+    public const int MaxApproaching = 5;
     public const float HideDistance = 40f;         // 40 m 外的人很小，出現消失看不出來
 
     static float FrontZ => MarketLayout.EntranceZ - 2f;    // 入口大牌樓外（還在地面上）
@@ -100,6 +102,39 @@ public class MarketCrowd : MonoBehaviour
         return path.ToArray();
     }
 
+    // 路過的路人能不能直接加入這個隊伍（同一條街）：
+    // 往隊伍方向走、在隊尾前 2–35 m；或從對面走過來、還沒走過隊尾、離隊尾 35 m 內（沿隊伍走到隊尾）
+    public static bool CanJoinFrom(Vector3 pos, Vector3 dir, StallQueueSpot spot)
+    {
+        Vector3 entry = spot.EntryPoint, queueDir = (spot.ExitPoint - entry).normalized;
+        if (Mathf.Abs(pos.x - StreetX(spot)) > MarketLayout.WalkHalfWidth) return false;
+        float along = Vector3.Dot(dir, queueDir);
+        float ahead = Vector3.Dot(entry - pos, queueDir);   // 正：還在隊尾前面（上游）
+        if (along > 0.7f) return ahead >= 2f && ahead <= 35f;
+        if (along < -0.7f) return ahead < 0f && ahead >= -35f;
+        return false;
+    }
+
+    // 找一個路過的路人去排隊；他離開路人行列後，從大牌樓外補一個新的路人
+    bool RecruitWalker(StallQueueSpot spot)
+    {
+        foreach (var w in FindObjectsOfType<CrowdWalker>())
+        {
+            if (w.Waiting || !CanJoinFrom(w.transform.position, w.Direction, spot)) continue;
+            var go = w.gameObject;
+            float speed = w.speed;
+            DestroyImmediate(w);
+            pendingWalkers++;
+            var c = go.AddComponent<QueueCustomer>();
+            c.speed = speed;
+            c.Begin(spot, ++nextCustomerId, new[] { spot.EntryPoint });
+            Recruited++;
+            return true;
+        }
+        NoCandidate++;
+        return false;
+    }
+
     void Update()
     {
         // 走掉的路人：等到某條路線的起點在玩家視線外，再從那裡補一個新的人。
@@ -115,7 +150,10 @@ public class MarketCrowd : MonoBehaviour
         if (queueTimer > 0f) return;
         queueTimer = CustomerInterval;
         foreach (var spot in StallQueueSpot.All)
-            if (spot.Queue.Count < Random.Range(MinQueue, MaxQueue + 1)) SpawnCustomer(spot, false);
+            // 隊伍不到 2–4 人就再派一位；路上最多同時 3 位，免得之後一口氣全到、超過 6 人
+            if (spot.Queue.Count < MaxQueue && spot.Approaching < MaxApproaching)
+                // 附近沒有路人經過，才從大牌樓外派一位（要走很久，路上已經有人就先不派）
+                if (!RecruitWalker(spot) && spot.Approaching == 0) SpawnCustomer(spot, false);
     }
 
     GameObject NewPerson()
@@ -133,14 +171,13 @@ public class MarketCrowd : MonoBehaviour
     {
         var approach = ApproachPath(spot);
         if (!alreadyInLine && !Hidden(approach[0])) return;   // 起點被玩家看著，下次再派
+        if (alreadyInLine && spot.Queue.Count >= StallQueueSpot.Capacity) return;
         int id = ++nextCustomerId;
-        if (!spot.Queue.TryJoin(id)) return;
         var go = NewPerson();
         var c = go.AddComponent<QueueCustomer>();
-        c.spot = spot;
-        c.id = id;
+        if (!c.Begin(spot, id, alreadyInLine ? new Vector3[0] : approach)) { Destroy(go); return; }
         c.speed = Random.Range(0.9f, 1.2f);
-        c.approach = alreadyInLine ? new Vector3[0] : approach;
+        if (!alreadyInLine) SentFromGate++;
         go.GetComponent<Animator>().speed = c.speed / 1.1f;
         go.transform.position = alreadyInLine ? spot.SlotPosition(spot.Queue.PositionOf(id)) : approach[0];
         go.transform.rotation = Quaternion.LookRotation(alreadyInLine ? spot.CounterPoint - go.transform.position : approach[1] - approach[0]);
