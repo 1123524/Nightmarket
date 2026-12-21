@@ -10,10 +10,14 @@ public class CrowdWalker : MonoBehaviour
 
     int next;
     public bool Waiting { get; private set; }   // 走到終點、等玩家視線移開
+    Vector3 waitSpot;
     public Vector3 Direction                     // 目前往哪走（水平）
     {
         get { var d = Point(Mathf.Min(next, route.Length - 1), next - 1) - transform.position; d.y = 0f; return d.normalized; }
     }
+
+    void OnEnable() => CrowdSpace.Add(transform);
+    void OnDisable() => CrowdSpace.Remove(transform);
 
     public void Place(int segment, float t)
     {
@@ -40,6 +44,7 @@ public class CrowdWalker : MonoBehaviour
 
     void Update()
     {
+        if (Waiting) { Wait(); return; }
         Vector3 target = Point(next, next - 1);
         Vector3 to = target - transform.position;
         to.y = 0f;
@@ -47,15 +52,32 @@ public class CrowdWalker : MonoBehaviour
         if (to.magnitude <= step)
         {
             if (next < route.Length - 1) { next++; return; }
-            // 走到終點：玩家看得到就先站著，等視線移開才消失
-            var animator = GetComponent<Animator>();
-            bool hidden = MarketCrowd.Hidden(transform.position);
-            if (animator) animator.SetBool("Walking", false);
+            // 走到終點：在牌樓前左右 3 m 內挑一個位置，玩家看得到就站在那裡等，視線移開才消失
+            // （好幾個人等的時候才不會疊在同一點）
             Waiting = true;
-            if (hidden) crowd.Respawn(this);
+            Vector3 last = route[route.Length - 1] - route[route.Length - 2]; last.y = 0f;
+            Vector3 across = new Vector3(last.z, 0f, -last.x).normalized;
+            waitSpot = MarketLayout.ClampToWalkable(transform.position + across * Random.Range(-3f, 3f));
+            Wait();
             return;
         }
-        transform.position += to.normalized * step;
+        // 不要穿過別人：被推開、前面有人就慢下來；推完仍留在可以走的範圍
+        var move = CrowdSpace.Steer(to.normalized, CrowdSpace.PushFor(transform), step);
+        transform.position = MarketLayout.ClampToWalkable(transform.position + move);
         Face(to);
+    }
+
+    void Wait()
+    {
+        if (MarketCrowd.Hidden(transform.position)) { crowd.Respawn(this); return; }
+        Vector3 toSpot = waitSpot - transform.position; toSpot.y = 0f;
+        bool there = toSpot.magnitude < 0.1f;
+        var animator = GetComponent<Animator>();
+        if (animator) animator.SetBool("Walking", !there);
+        float step = speed * Time.deltaTime;
+        Vector3 move = there ? CrowdSpace.PushFor(transform) * step
+                             : CrowdSpace.Steer(toSpot.normalized, CrowdSpace.PushFor(transform), Mathf.Min(step, toSpot.magnitude));
+        transform.position = MarketLayout.ClampToWalkable(transform.position + move);
+        if (!there) Face(toSpot);
     }
 }

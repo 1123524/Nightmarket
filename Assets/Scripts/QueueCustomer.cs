@@ -36,6 +36,9 @@ public class QueueCustomer : MonoBehaviour
     }
 
     void Awake() { animator = GetComponent<Animator>(); }
+    public string State => leaving ? (step >= (leavePath?.Length ?? 0) ? "custWaitEnd" : "custLeaving") : joined ? "inLine" : "custComing";
+    void OnEnable() => CrowdSpace.Add(transform);
+    void OnDisable() => CrowdSpace.Remove(transform);
 
     public void Leave()
     {
@@ -47,12 +50,14 @@ public class QueueCustomer : MonoBehaviour
 
     void SetWalking(bool on) { if (animator) animator.SetBool("Walking", on); }
 
-    bool MoveTo(Vector3 target)
+    // avoid：走路時閃開別人；走進自己在隊伍裡的格子時不閃（不然會被前後排隊的人推得停不下來）
+    bool MoveTo(Vector3 target, bool avoid = true)
     {
         Vector3 to = target - transform.position; to.y = 0f;
         float d = speed * Time.deltaTime;
         if (to.magnitude <= d) { transform.position = new Vector3(target.x, transform.position.y, target.z); return true; }
-        transform.position += to.normalized * d;
+        var move = avoid ? CrowdSpace.Steer(to.normalized, CrowdSpace.PushFor(transform), d) : to.normalized * d;
+        transform.position += move;   // 不夾在可走範圍內：隊伍的格子緊貼攤位，可能在範圍邊緣外
         Face(to, 0.15f);
         return false;
     }
@@ -76,7 +81,8 @@ public class QueueCustomer : MonoBehaviour
         if (leaving)
         {
             if (!Follow(leavePath)) { SetWalking(true); return; }
-            SetWalking(false);   // 到了大牌樓外：玩家還看著就先站著
+            SetWalking(false);   // 到了大牌樓外：玩家還看著就先站著（跟其他等的人互相讓開）
+            transform.position += CrowdSpace.PushFor(transform) * speed * Time.deltaTime;
             if (MarketCrowd.Hidden(transform.position)) Destroy(gameObject);
             return;
         }
@@ -90,7 +96,10 @@ public class QueueCustomer : MonoBehaviour
         }
         int p = spot.Queue.PositionOf(id);
         if (p < 0) { Leave(); return; }   // 被叫號了
-        bool arrived = MoveTo(spot.SlotPosition(p));
+        // 排隊順序是「誰先走到隊尾」，走進格子的途中前面的人可能還沒到位，所以也要閃；最後 0.8 m 不閃，才停得進格子
+        var slot = spot.SlotPosition(p);
+        Vector3 toSlot = slot - transform.position; toSlot.y = 0f;
+        bool arrived = MoveTo(slot, avoid: toSlot.magnitude > 0.8f);
         SetWalking(!arrived);
         spot.SetArrived(id, arrived);
         if (arrived)

@@ -153,6 +153,34 @@ public static class SmokePlay
         if (soakStart < 0f || Time.time < nextQueueSample) return;
         nextQueueSample = Time.time + 1f;
         foreach (var sp in Object.FindObjectsOfType<StallQueueSpot>()) queueHist[Mathf.Min(sp.Queue.Count, 7)]++;
+        CountOverlaps();
+    }
+
+    // 人物互相穿過：每秒檢查所有路人和排隊客人兩兩的水平距離，小於 0.4 m 算一次
+    static int overlapPairs, overlapSamples;
+    static System.Collections.Generic.Dictionary<string, int> overlapKinds = new System.Collections.Generic.Dictionary<string, int>();
+    static string Kind(Component c)
+    {
+        if (c is CrowdWalker w) return w.Waiting ? "waitEnd" : "walker";
+        var q = (QueueCustomer)c;
+        return q.State;
+    }
+    static void CountOverlaps()
+    {
+        var ps = new System.Collections.Generic.List<Component>();
+        ps.AddRange(Object.FindObjectsOfType<CrowdWalker>());
+        ps.AddRange(Object.FindObjectsOfType<QueueCustomer>());
+        for (int i = 0; i < ps.Count; i++)
+            for (int j = i + 1; j < ps.Count; j++)
+            {
+                var d = ps[i].transform.position - ps[j].transform.position; d.y = 0f;
+                if (d.magnitude >= 0.4f) continue;
+                overlapPairs++;
+                var a = new[] { Kind(ps[i]), Kind(ps[j]) }; System.Array.Sort(a);
+                string k = a[0] + "+" + a[1];
+                overlapKinds[k] = overlapKinds.TryGetValue(k, out int v) ? v + 1 : 1;
+            }
+        overlapSamples++;
     }
 
     static void TrackPops()
@@ -230,6 +258,7 @@ public static class SmokePlay
         Debug.Log($"[Smoke] maxBubbles={maxBubbles} barkShot={barkShot}");
         if (maxBubbles > Barker.MaxActive) errors.Add("too many bark bubbles: " + maxBubbles);
         Debug.Log($"[Smoke] people appear/vanish total={popsTotal} inView={popsInView}");
+        Debug.Log($"[Smoke] overlapping pairs (<0.4 m) total={overlapPairs} over {overlapSamples} samples: " + string.Join(", ", System.Linq.Enumerable.Select(overlapKinds, kv => kv.Key + "=" + kv.Value)));
         int n = System.Linq.Enumerable.Sum(queueHist);
         Debug.Log("[Smoke] queue length share (0..7): " + string.Join(" ", System.Linq.Enumerable.Select(queueHist, h => $"{100f * h / Mathf.Max(1, n):0}%")) + $" samples={n}");
         Debug.Log($"[Smoke] walker hips forward range={hipMax - hipMin:0.00} m, up-down range={hipYMax - hipYMin:0.00} m, sampled {sampledTime:0}s");
