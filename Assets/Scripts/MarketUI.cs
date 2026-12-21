@@ -63,7 +63,7 @@ public class MarketUI : MonoBehaviour
 
         var cam = game.player.Camera;
         panelRoot = WorldCanvas("UI Canvas", null, 0.0008f, cam);
-        hudRoot = WorldCanvas("HUD Canvas", cam.transform, 0.00095f, cam);   // 1 m 前約 1.8 m 寬，桌機畫面四角剛好看得到
+        hudRoot = WorldCanvas("HUD Canvas", cam.transform, 0.0011f, cam);   // 組員要字大一點（原 0.00095）；0.0012 時左上角錢包框會被畫面切掉
         hudRoot.localPosition = new Vector3(0f, 0f, 1f);
         hudRoot.localRotation = Quaternion.identity;
 
